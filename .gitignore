@@ -1,0 +1,11 @@
+node_modules
+dist
+logs/
+test-results
+playwright-report
+
+# Clips sind zu gross fuer die Historie
+artifacts/**/*.mp4
+
+# Heruntergeladene CC0-Vorlagen, siehe docs
+quellen/

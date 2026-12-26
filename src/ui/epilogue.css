@@ -1,0 +1,16 @@
+.lapse, .veil { position: fixed; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s; color: var(--ink);
+  font: 500 clamp(18px, 1.5vw, 25px)/1.15 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+.lapse.on, .veil.on { opacity: 1; visibility: visible; }
+.lapse { background: #111213; }
+.lapse .reel { position: absolute; inset: 9vh 0; overflow: hidden; }
+.lapse img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.lapse p { position: absolute; left: 1.4em; bottom: 9vh; margin: 0 0 1em; background: var(--paper); padding: .4em .8em .5em; display: flex; gap: .8em; }
+.lapse p span { min-width: 3.4em; text-align: right; }
+.lapse > i { position: absolute; left: 0; right: 0; bottom: calc(9vh - 5px); height: 5px; background: rgb(255 255 255 / .25); }
+.lapse u { display: block; height: 100%; background: #fff; transform: scaleX(0); transform-origin: left; }
+.lapse .stone { position: absolute; inset: 0; background: #c9cccd; display: grid; align-content: center; justify-items: center; gap: .35em; opacity: 0; transition: opacity .3s; }
+.lapse.ended .stone { opacity: 1; }
+.stone svg { width: 7.5em; margin-bottom: .6em; fill: #9b9e9f; }
+.stone .cut { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
+.stone b, .veil b { font-size: clamp(2.4rem, 5vw, 4.6rem); line-height: 1; letter-spacing: -.015em; }
+.veil { background: #c9cccd; display: grid; align-content: center; justify-items: center; gap: .4em; }

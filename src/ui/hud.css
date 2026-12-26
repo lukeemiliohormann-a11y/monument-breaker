@@ -1,0 +1,84 @@
+:root { --ink: #1b1c1d; --paper: #f1f2f2; --orange: #ff6b00; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #c9cccd; }
+canvas { display: block; width: 100vw; height: 100vh; }
+.hud { position: fixed; inset: 0; pointer-events: none; user-select: none; color: var(--ink);
+  font: 500 clamp(16px, 1.25vw, 21px)/1.15 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+.hud > * { transition: opacity .2s; }
+.purse, .site, .tools, .pack, .weak, .hint { position: absolute; }
+.hud.bench-open > .tools, .hud.bench-open > .ride, .hud.bench-open > .hint, .hud.bench-open > .dot, .hud.bench-open > .weak { opacity: 0; }
+.purse, .site, .pack, .tool { background: rgb(241 242 242 / .86); }
+
+.purse { left: 1.4em; top: 1.3em; padding: .5em .9em .55em; display: grid; min-width: 7.5em; }
+.purse b { font-size: 2.3em; line-height: 1; letter-spacing: -.01em; }
+.purse span { opacity: .72; margin-top: .2em; }
+
+.site { left: 50%; top: 1.3em; transform: translateX(-50%); display: flex; align-items: center; gap: .8em; padding: .5em .9em; white-space: nowrap; }
+.site span { font-weight: 700; }
+.site i { width: 11em; height: .5em; background: rgb(27 28 29 / .18); display: block; }
+.site u { display: block; height: 100%; background: var(--ink); transform-origin: left; }
+.site b { min-width: 6.3em; text-align: right; font-weight: 500; }
+
+.dot { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgb(27 28 29 / .75); opacity: .75; }
+.dot[data-aim='part'] { opacity: 1; width: 8px; height: 8px; margin: -4px; }
+.dot[data-aim='weak'] { opacity: 1; width: 10px; height: 10px; margin: -5px; background: var(--orange); }
+.dot svg { position: absolute; left: 18px; top: -7px; width: 22px; fill: var(--orange); opacity: 0; }
+.dot .crack { fill: none; stroke: var(--ink); stroke-width: 2; }
+.dot[data-aim='weak'] svg { opacity: 1; }
+.weak { left: calc(50% + 48px); top: 50%; transform: translateY(-50%); background: var(--ink); color: #fff; padding: .15em .5em .2em; opacity: 0; font-size: .9em; }
+.weak.on { opacity: 1; }
+
+.tools { left: 50%; bottom: 1.5em; transform: translateX(-50%); display: flex; gap: .35em; font-size: .84em; }
+.slots { display: flex; gap: .35em; }
+.tool { display: flex; align-items: center; gap: .55em; padding: .35em .8em .35em .5em; opacity: .74; }
+.tool.on { opacity: 1; box-shadow: inset 0 -.22em var(--ink); }
+.hud kbd { font: inherit; font-weight: 700; background: var(--ink); color: #fff; padding: .1em .45em; }
+.tool svg { width: 2.3em; fill: none; stroke: var(--ink); stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; }
+.tool span { white-space: nowrap; }
+.tool .pips { display: flex; gap: .16em; }
+/* Ohne Farbverlauf: Dessen erstes Bild kostet Chrome eine Viertelsekunde */
+.pips u { width: .34em; height: 1.35em; background: rgb(0 0 0 / .16); opacity: .45; }
+.pips u::before { content: ''; display: block; height: 100%; background: var(--ink); transform: scaleY(var(--f, 0)); transform-origin: bottom; }
+.pips u.ready { opacity: 1; }
+.tool.shop { padding-block: .5em; }
+.ride { position: absolute; right: 1.65em; bottom: 9.6em; font-size: .84em; }
+.tool[hidden] { display: none; }
+.tool.shop.on { background: #fff; box-shadow: 0 0 0 .16em var(--ink), 0 0 1.4em .2em #fff; animation: nudge 1s ease-in-out infinite; }
+.hint kbd { background: #fff; color: var(--ink); margin-left: .35em; }
+.ring { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; opacity: 0;
+  background: conic-gradient(#fff calc(var(--charge) * 360deg), rgb(27 28 29 / .4) 0); mask: radial-gradient(closest-side, transparent 78%, #000 80%); }
+.ring.on { opacity: 1; }
+
+.pack { right: 1.4em; bottom: 1.3em; display: flex; align-items: center; gap: .7em; padding: .5em .7em .5em .9em; }
+.pack b { font-size: 1.7em; min-width: 2.6em; text-align: right; }
+.pack svg { width: calc(3em * var(--size, 1)); overflow: visible; }
+.pack .body { fill: rgb(27 28 29 / .14); }
+.pack rect { fill: var(--ink); transform-origin: 0 56px; }
+.pack .line { fill: none; stroke: var(--ink); stroke-width: 2; }
+.pack.full { background: var(--ink); color: #fff; animation: nudge .5s 3; }
+.pack.full rect { fill: #fff; }
+.pack.full .line { stroke: #fff; }
+.pack.full .body { fill: rgb(255 255 255 / .2); }
+@keyframes nudge { 50% { transform: scale(1.09); } }
+
+.hint { left: 50%; bottom: 22%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: .45em .9em .5em; font-size: 1.25em; opacity: 0; white-space: nowrap; }
+.hint.on { opacity: 1; }
+.start { position: absolute; left: 0; right: 0; bottom: 15%; text-align: center; opacity: 0; display: grid; gap: .5em; justify-items: center; }
+.start.on { opacity: 1; }
+.start b { font-size: clamp(2.4rem, 5vw, 4.6rem); line-height: .95; letter-spacing: -.015em; background: var(--ink); color: #fff; padding: .12em .35em .2em; }
+.start span { background: var(--paper); padding: .35em .8em .4em; }
+.stats { position: absolute; left: 1.4em; bottom: 1.4em; margin: 0; background: rgb(27 28 29 / .82); color: #fff; padding: .6em .8em; font: 13px/1.5 ui-monospace, Consolas, monospace; }
+
+.driving > .dot, .driving .slots { display: none; }
+
+.film > *:not(.stats) { opacity: 0 !important; }
+.hud::before, .hud::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #111213; transition: transform .35s ease-out; }
+.hud::before { top: 0; transform: translateY(-100%); }
+.hud::after { bottom: 0; transform: translateY(100%); }
+.hud.film::before, .hud.film::after { transform: none; }
+.radio { position: absolute; left: 50%; top: 5.2em; transform: translate(-50%, -.8em); display: flex; align-items: center; gap: .8em; background: var(--ink); color: #fff; padding: .5em 1em .55em .8em; opacity: 0; width: max-content; max-width: min(38em, 60vw); transition: opacity .2s, transform .2s; }
+.radio.on { opacity: 1; transform: translate(-50%, 0); }
+.radio svg { width: 1.3em; flex: none; fill: none; stroke: #fff; stroke-width: 2; }
+.radio p { margin: 0; display: grid; gap: .1em; }
+.radio b { font-size: .85em; font-weight: 500; opacity: .75; }
+.radio span { font-size: 1.15em; }
+.radio em { font-style: normal; font-weight: 700; font-size: 1.3em; margin-left: .4em; white-space: nowrap; }

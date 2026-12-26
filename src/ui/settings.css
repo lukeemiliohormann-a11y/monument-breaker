@@ -1,0 +1,18 @@
+.gear, .settings { position: fixed; color: var(--ink); font: 500 clamp(16px, 1.25vw, 21px)/1.15 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+.gear { right: 1.4em; top: 1.3em; border: 0; background: var(--ink); color: #fff; padding: .55em .9em .6em; cursor: pointer; visibility: hidden; }
+.gear.on { visibility: visible; }
+.gear:hover, .settings button:hover { background: #fff; color: var(--ink); }
+.settings { inset: 0; display: grid; place-items: center; background: rgb(20 21 22 / .55); visibility: hidden; }
+.settings.open { visibility: visible; }
+.settings form { width: min(30em, 92vw); box-sizing: border-box; background: var(--paper); padding: 1.5em 1.7em 1.6em; display: grid; gap: .3em; }
+.settings h1 { margin: 0 0 .35em; font-size: 2em; line-height: 1; letter-spacing: -.01em; }
+.settings label { display: grid; grid-template-columns: 11em 1fr 3.4em; align-items: center; gap: .8em; min-height: 2.1em; cursor: pointer; }
+.settings input, .settings select, .settings button { font: inherit; color: inherit; accent-color: var(--ink); }
+.settings [type=checkbox] { width: 1.35em; height: 1.35em; margin: 0; justify-self: start; }
+.settings [type=range] { width: 100%; margin: 0; }
+.settings select { justify-self: start; padding: .2em .4em; background: #fff; border: 2px solid var(--ink); border-radius: 0; }
+.settings output { text-align: right; }
+.settings button { border: 0; background: var(--ink); color: #fff; padding: .5em .8em .55em; cursor: pointer; }
+.settings .file { display: grid; grid-template-columns: 1fr 1fr; gap: .6em; margin-top: .7em; }
+.settings p { min-height: 1.2em; margin: .3em 0; }
+.settings :focus-visible, .gear:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }

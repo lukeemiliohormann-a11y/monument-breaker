@@ -1,0 +1,53 @@
+import { isTool, MASTERIES, parentOf, type ItemId } from '../sim/Economy';
+
+/** Strichzeichnungen im Kasten 48 x 48, gezeichnet wie mit Kreide */
+const PATHS: Partial<Record<ItemId, string>> = {
+  teeloeffel: 'M10 13c-5 4-4 12 2 13s11-5 9-10-7-6-11-3zM21 20l21 17',
+  suppenkelle: 'M5 24c0 9 6 14 12 14s12-5 12-14zM5 24h24M29 25c3-6 2-14 8-17 3-1 6 1 6 4',
+  hammer: 'M9 14h20v9H9zM29 16l6-5v14l-6-5M19 23l-1 20h5l-1-20',
+  vorschlaghammer: 'M7 8h34v13H7zM12 8v13M36 8v13M22 21v23h4V21',
+  presslufthammer: 'M12 8h24M12 8v6M36 8v6M19 8v20h10V8M21 28v6h6v-6M24 34v11M21 41l3 4 3-4M29 15h6',
+  dynamit: 'M10 18h7v24h-7zM17 15h8v27h-8zM25 18h7v24h-7zM10 27h22M10 33h22M21 15c0-9 9-3 13-9M34 6l5-3M35 8l6 1M33 4l0-4',
+  panzerfaust: 'M4 27l24-10 4 8-24 10zM28 17l4-5 12 0-5 11-7 2M14 31l3 9h5l-3-11M22 27l2 6',
+  schuttsauger: 'M6 14h18v24H6zM10 38v5M20 38v5M6 21h18M24 18c12-10 18 0 14 12M34 30h9l3 10H31zM15 26v6',
+  fester_griff: 'M12 24v-9c0-4 5-4 5 0v7-10c0-4 5-4 5 0v10-9c0-4 5-4 5 0v9-6c0-4 5-4 5 0v13c0 9-5 13-11 13s-9-4-12-10l-4-8c-1-3 3-5 5-2z',
+  schnelles_handgelenk: 'M8 38c2-14 10-22 24-24M32 14l-9-3M32 14l-5 8M16 42c2-9 7-15 16-18M26 44c1-5 4-9 9-11',
+  blick_fuer_risse: 'M4 24c6-9 13-13 20-13s14 4 20 13c-6 9-13 13-20 13S10 33 4 24zM26 14l-6 9 7 3-5 9',
+  volltreffer: 'M24 6v36M6 24h36M24 13a11 11 0 1 0 .1 0M24 20a4 4 0 1 0 .1 0',
+  groesserer_rucksack: 'M12 18c0-6 4-9 12-9s12 3 12 9v23H12zM18 9c0-6 12-6 12 0M12 26h24M19 26v7h10v-7',
+  schnelle_schuhe: 'M6 15l4 14c8 0 14 3 19 6h13c0-6-5-7-10-9l-9-11-6 3-5-3zM6 35h36M3 21H0M4 27H1',
+  truemmermagnet: 'M12 8v18c0 16 24 16 24 0V8h-8v18c0 5-8 5-8 0V8zM12 16h8M28 16h8',
+  schuttrutsche: 'M8 8l24 24h10M8 18l18 22h16M8 8v34M34 14v10M34 24l-4-4M34 24l4-4',
+  statikblick: 'M10 42V20h6v22M32 42V20h6v22M6 20h36M6 12h36v8H6zM24 24v14M24 38l-4-4M24 38l4-4',
+  kettenreaktion: 'M6 40l6-26 7 2-5 26M20 40l9-22 7 3-9 21M32 41l12-16M4 42h40',
+  erster_lehrling: 'M15 17c0-12 18-12 18 0M12 17h24M17 17c0 12 14 12 14 0M10 43c0-10 6-14 14-14s14 4 14 14',
+  sprengkraft: 'M24 4l4 11 11-6-5 11 11 4-11 5 5 11-11-5-4 10-4-10-11 5 5-11L3 24l11-4L9 9l11 6z',
+  sprengradius: 'M24 20l2 3 3 1-3 2-2 3-2-3-3-2 3-1zM24 12a12 12 0 1 0 .1 0M24 4v3M24 41v3M4 24h3M41 24h3M10 10l2 2M36 36l2 2M38 10l-2 2M12 36l-2 2',
+  schnellladen: 'M38 18a16 16 0 1 0 2 10M40 8v11H29M20 32v-9l4-6 4 6v9z',
+  munitionsgurt: 'M3 32c12 6 30 6 42 0M3 18c12 6 30 6 42 0M9 20V10l3-5 3 5v12M21 23V12l3-5 3 5v11M33 22V10l3-5 3 5v10',
+  raeumroboter: 'M14 34V20h20v14M20 20v-7h8v7M22 16h4M10 34h28a4 4 0 0 1 0 8H10a4 4 0 0 1 0-8zM34 24l7-3 5 9h-9M15 38h.1M24 38h.1M33 38h.1',
+  ladeflaeche: 'M4 16h28l4 14H8zM12 30a5 5 0 1 0 .1 0M30 30a5 5 0 1 0 .1 0M10 16l5-6 5 3 4-5 6 8M40 22v-12M36 14l4-4 4 4',
+  foerderband: 'M9 26h30a6 6 0 0 1 0 12H9a6 6 0 0 1 0-12zM9 32h.1M19 32h.1M29 32h.1M39 32h.1M12 26l2-8 7-1 3 9M28 26l2-6 6 0 1 6M14 8h18M27 4l5 4-5 4',
+  saugkraft: 'M30 10l12 6v16l-12 6zM4 18c8 0 10-4 18-4M4 24h20M4 30c8 0 10 4 18 4M18 20l5 4-5 4',
+  radlader: 'M12 30a6 6 0 1 0 .1 0M30 30a6 6 0 1 0 .1 0M6 32V20h8V8h12v14h8l2 8M18 13v8h8M30 22l8 4v6M38 24l8 10h-9z',
+  ausbildung: 'M10 22c0-10 14-10 14 0M8 22h18M12 22c0 9 10 9 10 0M6 42c0-8 5-11 11-11s11 3 11 11M32 40V26M40 40V16',
+  loeffelgarde: 'M8 8c-4 3-3 8 1 9s7-3 6-7-5-4-7-2zM14 16l12 24M40 8c4 3 3 8-1 9s-7-3-6-7 5-4 7-2zM34 16L22 40M12 42h24',
+  schmiedefeuer: 'M24 4c2 9 12 12 12 24 0 9-6 14-12 14s-12-5-12-14c0-6 4-8 5-13 3 2 4 4 4 7 3-4 4-10 3-18zM24 42c-4 0-6-3-6-7s4-5 6-9c2 4 6 5 6 9s-2 7-6 7',
+  sollbruch: 'M6 8h36v32H6zM26 8l-6 9 7 5-9 8 6 10M26 17l10-3M18 30l-8 2',
+  druckluft: 'M6 14h22c6 0 6-8 0-8M6 22h32c7 0 7-10 0-10M6 30h20c6 0 6 9 0 9M6 38h10',
+  zielfernrohr: 'M24 10a14 14 0 1 0 .1 0M24 4v12M24 32v12M4 24h12M32 24h12M24 23v2',
+  sprengmeister: 'M10 22h28v20H10zM24 22V8M14 8h20M16 30h16M38 32c6 0 6-8 2-10',
+  schaufelkunde: 'M10 6h10M15 6v20M8 26h14v8c0 5-7 9-7 9s-7-4-7-9zM28 40h16M30 40c2-8 10-8 12 0',
+  nachtschicht: 'M30 6a18 18 0 1 0 12 26A15 15 0 0 1 30 6zM36 10l2 4 4 1-3 3 1 4-4-2-4 2 1-4-3-3 4-1z',
+  breiter_schlag: 'M6 12h18v12H6zM15 24v18M30 10c8 6 8 18 0 24M36 5c12 9 12 25 0 34',
+  fallrichtung: 'M6 42h36M12 42l4-30h8l2 14M26 10c9 1 14 8 15 18M41 28l-6-4M41 28l4-6',
+  sortieranlage: 'M4 8h40l-14 16v8H18v-8zM12 40a3 3 0 1 0 .1 0M24 38a4 4 0 1 0 .1 0M36 40a3 3 0 1 0 .1 0',
+  eingespielt: 'M10 14a5 5 0 1 0 .1 0M38 14a5 5 0 1 0 .1 0M24 6a5 5 0 1 0 .1 0M3 40c0-9 3-14 7-14s6 3 7 7M45 40c0-9-3-14-7-14s-6 3-7 7M15 40c0-14 4-20 9-20s9 6 9 20z',
+  fuehrerschein: 'M4 10h40v28H4zM13 17a5 5 0 1 0 .1 0M7 34c0-9 12-9 12 0M25 18h14M25 25h14M25 32h8',
+  lastkahn: 'M3 28h42l-6 13H10zM10 28l5-8 6 4 6-7 7 11M34 28V6l-14 6M20 12v6M1 45c4-3 8-3 12 0s8 3 12 0 8-3 12 0 7 2 10 0',
+  werkstatt_niveau: 'M4 20h40v6H4zM9 26v17M39 26v17M12 20v-7h9v7M30 20l5-12M27 20h10',
+};
+/** Meisterschaften zeigen ihr Werkzeug mit einem Stern darueber */
+const STAR = '<path class="star" d="M39 1l2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.8 5.4-.7z"/>';
+export const drawn = (id: ItemId) => PATHS[id] ?? PATHS[parentOf(id)!];
+export const icon = (id: ItemId) => `<svg class="icon" viewBox="0 0 48 48" aria-hidden="true"><path d="${drawn(id)}"/>${!isTool(id) && id.startsWith('meister_') && MASTERIES.includes(id) ? STAR : ''}</svg>`;

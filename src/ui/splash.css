@@ -1,0 +1,4 @@
+.splash { position: fixed; inset: 0; display: grid; align-content: center; justify-items: center; gap: .6em; padding: 1.5em; text-align: center; background: #c9cccd; color: #1b1c1d;
+  font: 500 clamp(18px, 1.4vw, 24px)/1.25 'Barlow Condensed', sans-serif; }
+.splash b { font-size: clamp(2.4rem, 5vw, 4.6rem); line-height: .95; letter-spacing: -.015em; background: #1b1c1d; color: #fff; padding: .12em .35em .2em; }
+.splash span { max-width: 32em; }
