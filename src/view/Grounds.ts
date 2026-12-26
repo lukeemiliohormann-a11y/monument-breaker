@@ -113,9 +113,9 @@ export abstract class Grounds {
     return mesh;
   }
 
-  protected trees(site: Site, wood: readonly Planted[]) {
+  /** `away` sagt, wer weit genug weg steht, um mit wenigen Zweigen auszukommen */
+  protected trees(site: Site, wood: readonly Planted[], away: (t: { x: number; z: number }) => boolean = (t) => Math.hypot(t.x, t.z) > 75) {
     const near = site.props.filter((p) => p.kind === 'baum').map(({ pos: [x, , z] }) => ({ x, z, size: 0.98 + hash(x + z) * 0.16, yaw: hash(x * 3 + z) * 6.3, tint: 0.9 + hash(z) * 0.2 }));
-    const away = (t: { x: number; z: number }) => Math.hypot(t.x, t.z) > 75;
     for (const k of [0, 1]) {
       this.stand(near.filter((_, i) => i % 2 === k), 1 + k, false);
       for (const sparse of [false, true]) this.stand(wood.filter((t, i) => i % 2 === k && away(t) === sparse), 5 + k, true, sparse);

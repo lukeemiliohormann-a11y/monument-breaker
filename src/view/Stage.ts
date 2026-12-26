@@ -11,6 +11,7 @@ import { City } from './City';
 import { createGround } from './ground';
 import type { Grounds } from './Grounds';
 import type { Look } from './looks';
+import { Hyde } from './Hyde';
 import { Park } from './Park';
 import { Kit, kitMaterial } from './kit';
 import { ORANGE, TONE } from './palette';
@@ -75,11 +76,11 @@ export class Stage {
 
     this.ground();
     if (look.finished) {
-      this.grounds = this.keep(look.place === 'platz' ? new City(site, look) : new Park(site, look));
+      this.grounds = this.keep(look.place === 'platz' ? new City(site, look) : look.place === 'hyde' ? new Hyde(site, look) : new Park(site, look));
       scene.add(this.grounds.group);
     }
     this.scenery(site);
-    if (site.wings) scene.add(this.keep(new Wings(site)).group);
+    if (site.wings) scene.add(this.keep(new Wings(site, look)).group);
     scene.add(this.tower());
     if (site.exit) this.outlook(site.exit.next, site.exit.z + Math.sign(site.exit.z) * site.exit.far);
     scene.traverse((o) => {

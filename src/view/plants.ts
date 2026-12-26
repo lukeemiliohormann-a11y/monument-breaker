@@ -72,6 +72,38 @@ export function linden(seed: number, far: boolean, sparse = false) {
   return { wood: wood.build(), leaves: leaves.build() };
 }
 
+/** Alte Ulme, rund 18 m hoch: hoher Stamm, der sich in wenige steile Aeste teilt, und eine Krone aus uebereinander liegenden Schirmen */
+export function elm(seed: number) {
+  const r = createRng(seed * 1409), wood = new Solid(), leaves = new Cards(), middle = new THREE.Vector3(0, 11.5, 0);
+  rod(wood, [0, -0.05, 0], [0, 0.9, 0], 0.66, 13, 0.46);
+  rod(wood, [0, 0.85, 0], [0.02, 1.7, -0.01], 0.46, 13, 0.43);
+  rod(wood, [0.02, 1.65, -0.01], [0.12, 5.4, -0.06], 0.43, 13, 0.34);
+  rod(wood, [0.12, 5.3, -0.06], [0.05, 11, 0.1], 0.32, 11, 0.15);
+  rod(wood, [0.05, 10.9, 0.1], [-0.1, 15.6, 0], 0.15, 8, 0.04);
+  const clumps: { at: THREE.Vector3; r: number }[] = [];
+  for (let i = 0; i < 26; i++) {
+    const t = i / 25, y = 7 + 9.6 * t, wide = 4.1 * Math.sin(Math.PI * (0.2 + 0.72 * t)) ** 0.8 * (0.6 + 0.4 * r()), a = i * 2.4 + r() * 0.6, at = new THREE.Vector3(Math.cos(a) * wide, y, Math.sin(a) * wide);
+    clumps.push({ at, r: 1.05 + r() * 0.55 });
+    const from: V3 = [0.08, Math.max(5, y - 2.6 - r() * 1.6), 0], knee: V3 = [at.x * 0.5, (from[1] + y) / 2 + 0.35, at.z * 0.5];
+    rod(wood, from, knee, 0.13 - 0.06 * t, 6, 0.08 - 0.03 * t);
+    rod(wood, knee, [at.x, at.y, at.z], 0.08 - 0.03 * t, 5, 0.02);
+  }
+  const out = new THREE.Vector3(), from = new THREE.Vector3(), dir = new THREE.Vector3(), up = new THREE.Vector3(), right = new THREE.Vector3(), at = new THREE.Vector3();
+  for (let i = 0; i < 1900; i++) {
+    const c = clumps[i % clumps.length], y = 2 * r() - 1, a = r() * Math.PI * 2, ring = Math.sqrt(1 - y * y), s = 0.8 * (0.75 + r() * 0.5), k = 0.82 + r() * 0.36, warm = r() * r() * 0.2;
+    // Flache Ballen: Die Zweige einer Ulme liegen in Schirmen uebereinander
+    dir.set(Math.cos(a) * ring, y * 0.62, Math.sin(a) * ring);
+    at.copy(c.at).addScaledVector(dir, c.r * Math.cbrt(r()));
+    up.copy(dir).multiplyScalar(0.9).add(out.copy(at).sub(middle).multiplyScalar(0.12)).add(right.set(r() - 0.5, r() * 0.5 - 0.4, r() - 0.5)).normalize();
+    right.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(up).normalize();
+    at.addScaledVector(up, -0.45 * s);
+    leaves.add(at, right.multiplyScalar(s * 0.5), up.multiplyScalar(s), twig(Math.floor(r() * 4)),
+      (p) => { from.copy(p).sub(c.at).normalize(); out.copy(p).sub(middle).multiplyScalar(0.15).add(from); out.y += 0.35; out.normalize(); return [out.x, out.y, out.z]; },
+      (p) => { const o = Math.min(1, p.distanceTo(c.at) / 1.5), high = Math.min(1, Math.max(0, (p.y - 6) / 10)), l = k * (0.34 + 0.42 * o * o + 0.32 * high); return [l * (1 + warm), l, l * (1 - warm)]; });
+  }
+  return { wood: wood.build(), leaves: leaves.build() };
+}
+
 /** Strauch bis zum Boden */
 export function shrub(seed: number) {
   const r = createRng(seed * 613), leaves = new Cards(), dir = new THREE.Vector3(), up = new THREE.Vector3(), right = new THREE.Vector3(), at = new THREE.Vector3();

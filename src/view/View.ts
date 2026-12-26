@@ -142,7 +142,7 @@ export class View {
     low[1] = 0;
     const fixed = site.props.flatMap((p): Occluder[] => (p.kind === 'baum' ? [{ pos: [p.pos[0], 5.4, p.pos[2]], half: [2.2, 2, 2.2], solid: 0.45 }] : p.kind === 'kiosk' ? [{ pos: p.pos, half: p.half }] : []));
     this.stood = -1;
-    return new Shade(low, high, () => [...fixed, ...graph.parts.filter((p) => graph.isStanding(p.id) && p.kind !== 'figur').map((p) => ({ pos: p.pos, half: p.halfExtents }))]);
+    return new Shade(low, high, () => [...fixed, ...graph.parts.filter((p) => graph.isStanding(p.id) && p.kind !== 'figur').map((p) => ({ pos: p.pos, half: p.halfExtents, solid: p.material === 'glas' ? 0.05 : p.material === 'eisen' ? 0.3 : p.bend ? 0.4 : 1 }))]);
   }
 
   /** Uebersetzt alle Shader, solange noch der Startbildschirm steht. Sonst ruckelt der erste Blick auf jedes neue Ding. */

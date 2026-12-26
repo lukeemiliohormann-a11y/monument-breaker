@@ -13,6 +13,10 @@ const RINGS = {
 } as const;
 export type Ring = keyof typeof RINGS;
 
+/** Halbmesser der Rasenkreise um die Ulmen in der Halle */
+export const BED = 2.6;
+export const elms = (s: Site) => s.props.filter((p) => p.kind === 'ulme').map((p) => [p.pos[0], p.pos[2]] as const);
+
 /** Wo Wiese liegt: positiv innen, in Metern bis zur Kante. Dieselben Masken wie in `ground.ts`. */
 const LAWN: Record<Place, (s: Site) => string> = {
   platz: (s) => `
@@ -21,11 +25,16 @@ const LAWN: Record<Place, (s: Site) => string> = {
   park: (s) => `
     float square = max(abs(p.x) - ${s.plaza[0].toFixed(1)}, abs(p.y) - ${s.plaza[1].toFixed(1)}), path = max(abs(p.x) - 2.4, ${s.exit && s.exit.z < 0 ? '' : '-'}p.y);
     return min(min(square, path), abs(length(p) - 38.0) - 1.6);`,
+  hyde: (s) => `
+    float square = max(abs(p.x) - ${s.plaza[0].toFixed(1)}, abs(p.y) - ${s.plaza[1].toFixed(1)}), path = max(abs(p.x) - 2.4, -p.y), bed = -1.0;
+    ${elms(s).map(([x, z]) => `bed = max(bed, ${BED.toFixed(1)} - length(p - vec2(${x.toFixed(2)}, ${z.toFixed(2)})));`).join(' ')}
+    return max(min(square, path), bed);`,
 };
 
 /** Dieselbe Maske fuer den Prozessor: Ueber null waechst Wiese */
 function lawnAt(place: Place, s: Site, a: number, b: number) {
   const beside = Math.max(Math.abs(a) - s.plaza[0], Math.abs(b) - s.plaza[1]);
+  if (place === 'hyde') return Math.max(Math.min(beside, Math.max(Math.abs(a) - 2.4, -b)), ...elms(s).map(([x, z]) => BED - Math.hypot(a - x, b - z)));
   if (place === 'park') return Math.min(beside, Math.max(Math.abs(a) - 2.4, s.exit && s.exit.z < 0 ? b : -b), Math.abs(Math.hypot(a, b) - 38) - 1.6);
   const outer = Math.max(Math.abs(a) - s.half[0], Math.abs(b) - s.half[1]);
   return outer > 0 ? Math.min(-14 - b, Math.max(Math.abs(a) - 10.5, b)) : beside;

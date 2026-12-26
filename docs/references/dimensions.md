@@ -21,6 +21,13 @@
 | Kristallpalast | Seitenflügel (Kulisse) | Stufen 63, 43 und 23 Fuß hoch | Höhen Berlyn & Fowler, Breite der Stufen geschätzt |
 | Kristallpalast | Glasbrunnen von Osler | 27 Fuß (8,2 m), 4 Tonnen | Victorian Web, der Name Osler steht dort nicht |
 | Kristallpalast | Ulmen im Querschiff | drei Bäume, rund 18 m | dass sie dort standen, ist belegt. Zahl, Platz und Höhe im Spiel sind gewählt |
+| Kristallpalast | Farben innen | Blau, Rot, Gelb im Verhältnis 8 : 5 : 3, dazwischen immer eine weiße Linie. Blau in Vertiefungen, Gelb auf Rundungen, Rot auf Unterseiten, Weiß auf senkrechten Flächen | Owen Jones bei Berlyn & Fowler, S. 85 f. |
+| Kristallpalast | Säulen | gelbe Rundungen, blaue Kehlen am Kapitell | Berlyn & Fowler, S. 85 f. Die Streifen am Schaft und die Verteilung am Gitterträger sind meine Auslegung der Regel |
+| Kristallpalast | Farben außen, Fahnen | wie innen, Fahnen blau, weiß, rot, gelb | **Annahme**, keine Quelle gefunden |
+| Kristallpalast | Fassade | Felder von 24 Fuß, durch Halbsäulen gedrittelt, unten Bretter über 4 Fuß Lamellen, oben 3 Fuß Lamellen, leichte Bögen, Gesims mit Zinnen | Berlyn & Fowler, S. 37 |
+| Kristallpalast | Scheiben | 49 × 10 Zoll (1,24 × 0,25 m) | Berlyn & Fowler |
+| Kristallpalast | Boden | Bretter mit einem halben Zoll Fuge | Berlyn & Fowler |
+| Kristallpalast | Bäume im Hyde Park, Wetter, Rasen um die Ulmen | frei gewählt | **Annahme** |
 | Eiffelturm (Silhouette) | Höhe | 330 m, etwa 800 m entfernt | Auftrag |
 
 Quellen zum Leuchtturm: [Wikipedia englisch](https://en.wikipedia.org/wiki/Lighthouse_of_Alexandria), [Wikipedia deutsch](https://de.wikipedia.org/wiki/Pharos_von_Alexandria), [Odyssey Traveller](https://www.odysseytraveller.com/articles/pharos-of-alexandria/), [Atlas Anatolia](https://atlasanatolia.com/stories/lighthouse-of-alexandria-archaeology). Nicht belegt sind Zahl und Größe der Fenster und die Höhe des Eingangs. Der 6 m hohe Sockel aus Pfeilern ist eine Spielregel: Daran setzt der Spieler die Kerbe.

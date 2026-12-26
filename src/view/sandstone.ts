@@ -36,6 +36,9 @@ const VERTEX = `${ATTRIBUTES}
   varying vec3 vBlock; varying vec3 vHalf; varying vec3 vFace; varying vec3 vSide; varying vec4 vMark; varying float vCut; varying float vUp; varying vec4 vOpen; varying mat3 vFrame;
   #ifdef BUILT
     attribute vec3 aHome; varying vec3 vHome;
+  #endif
+  #ifdef COATED
+    attribute vec3 aCoat; varying vec3 vCoat;
   #endif`;
 
 const NORMAL = `#include <beginnormal_vertex>
@@ -61,6 +64,9 @@ const PLACE = `${DEFORM}
   #ifdef BUILT
     vHome = aHome;
   #endif
+  #ifdef COATED
+    vCoat = aCoat;
+  #endif
   vUp = (instanceMatrix * vec4(transformed, 1.0)).y;
   vFrame = normalMatrix * mat3(instanceMatrix[0].xyz / size.x, instanceMatrix[1].xyz / size.y, instanceMatrix[2].xyz / size.z);`;
 
@@ -68,6 +74,9 @@ const COMMON = `#include <common>
   precision highp sampler3D;
   uniform sampler3D uNoise; uniform vec3 uOrange; uniform vec3 uFresh; uniform vec3 uPatina;
   varying vec3 vBlock; varying vec3 vHalf; varying vec3 vFace; varying vec3 vSide; varying vec4 vMark; varying float vCut; varying float vUp; varying vec4 vOpen; varying mat3 vFrame;
+  #ifdef COATED
+    varying vec3 vCoat; uniform vec3 uCoat[5];
+  #endif
   vec3 stoneNormal; float stoneRough;
   vec4 nz(vec3 p) { return texture(uNoise, p) * 2.0 - 1.0; }
   vec3 h33(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
@@ -135,6 +144,18 @@ const STONE = `#include <color_fragment>
     stoneRough = mix(0.62, 0.88, green);
     vec3 bump = grain.rgb * 0.10 + fine.rgb * 0.10 + mid.rgb * 0.10, bevel = vec3(0.0), raw = uFresh * (1.0 + 0.2 * mid.a);
     if (vCut > 0.5) { c = mix(c, raw, smoothstep(0.1, 0.5, mid.a + 0.4 * fine.a)); bump += mid.rgb * 0.5; }
+  #elif defined(COATED)
+    // Oelfarbe auf Eisen und Holz: je Flaeche ein Ton, am Rand die weisse Linie, die Owen Jones zwischen allen Farben verlangte
+    int coat = int(vCoat.x + 0.5);
+    float rim = vCoat.z - abs(vCoat.y), soft = max(fwidth(vCoat.y), 0.0004), white = min(0.016, 0.24 * vCoat.z);
+    if (coat > 0) c = uCoat[coat - 1];
+    if (vCoat.z > 0.0) c = mix(c, uCoat[0], (1.0 - smoothstep(white - 0.5 * soft, white + 0.5 * soft, rim)) * min(1.0, 2.0 * vCoat.z / soft));
+    c *= 1.0 + 0.05 * big.a + 0.05 * mid.a + 0.03 * fine.a;
+    // Londoner Russ in den Kanten und auf dem, was nach oben zeigt
+    c = mix(c, c * vec3(0.62, 0.62, 0.60), smoothstep(0.1, 0.8, mid.a + 0.5 * fine.a) * (0.16 + 0.22 * max(fn.y, 0.0)));
+    stoneRough = 0.52 + 0.12 * fine.a;
+    vec3 bump = fine.rgb * 0.03 + mid.rgb * 0.03, bevel = vec3(0.0), raw = vec3(0.17, 0.165, 0.16) * (1.0 + 0.3 * grain.a);
+    if (vMark.x > 0.01) c = mix(c, raw, smoothstep(0.15, 0.3, vMark.x * 0.9 + 0.5 * mid.a + 0.4 * fine.a - 0.35));
   #elif defined(BUILT)
 ${BUILT}
   #else
@@ -168,7 +189,9 @@ ${BUILT}
   #ifdef DEBRIS
     // Gemischter Schutt: Jeder Brocken bringt seine Farbe mit
     vec3 kern = diffuseColor.rgb, facet = step(vec3(max(an.x, max(an.y, an.z)) - 0.0001), an);
-    if (vCut > 3.5) kern *= 1.0 + 0.55 * nz(q * vec3(0.7, 13.0, 13.0)).a;
+    // Eisen zeigt an den abgerissenen Enden grauen Guss
+    if (vCut > 4.5) { if (vCut < 5.5 && an.x > 0.8) kern = vec3(0.16, 0.155, 0.15) * (1.0 + 0.4 * grain.a); }
+    else if (vCut > 3.5) kern *= 1.0 + 0.55 * nz(q * vec3(0.7, 13.0, 13.0)).a;
     else if (vCut > 2.5) {
       vec3 way; vec2 id; float d = bond(vBlock + 0.02 * mid.rgb + vMark.z, facet, way, id);
       kern = mix(kern * (0.75 + 0.5 * h33(vec3(id, vMark.z * 9.0)).x), vec3(0.45, 0.42, 0.36), (1.0 - smoothstep(0.004, 0.008 + px, d + 0.004 * fine.a)) * min(1.0, 0.014 / px) * 0.85);
@@ -179,7 +202,7 @@ ${BUILT}
   vec3 raw = kern * (1.0 + 0.10 * mid.a + (0.12 * fine.a + 0.20 * grain.a + 0.14 * dust.a) * GRIT + 0.12 * bed.a);
   #ifdef PHOTO
     Shot torn = BLANK;
-    if (broken > 0.01) torn = shoot(uMapB, uReliefB, uMeanB, q, dqx, dqy, face);
+    if (broken > 0.01 && vCut < 4.5) torn = shoot(uMapB, uReliefB, uMeanB, q, dqx, dqy, face);
     raw *= mix(vec3(1.0), mix(vec3(dot(torn.tint, vec3(0.333))), torn.tint, 0.5), 0.9);
     stoneRough = mix(stoneRough, 1.0, broken);
   #endif
@@ -187,6 +210,10 @@ ${BUILT}
   bump = mix(bump, (grain.rgb * 0.40 + fine.rgb * 0.26) * GRIT + mid.rgb * 0.30 + big.rgb * 0.2, broken) + dust.rgb * 0.2 * GRIT;
   #ifdef PHOTO
     bump += torn.bump * 1.5 * broken;
+  #endif
+  #ifdef DEBRIS
+    // Lack und Glas bleiben glatt
+    if (vCut > 4.5) { c = kern * (1.0 + 0.06 * mid.a); bump = mid.rgb * 0.05; stoneRough = vCut > 5.5 ? 0.06 : 0.5; }
   #endif
   bevel *= vCut > 1.5 ? 0.0 : 1.0 - 0.6 * broken;
   #endif
@@ -232,27 +259,27 @@ ${BUILT}
   stoneNormal = normalize(fn - (bump - dot(bump, fn) * fn) + bevel);`;
 
 /** `quader` und `trommel` haben Fugen, `profil` nur an Stoessen, `bronze` gar keine. `schutt` nimmt die Farbe jedes Brockens an. */
-export type Surface = 'quader' | 'trommel' | 'profil' | 'bronze' | 'putz' | 'ziegel' | 'holz' | 'lack' | 'schutt';
+export type Surface = 'quader' | 'trommel' | 'profil' | 'bronze' | 'putz' | 'ziegel' | 'holz' | 'lack' | 'anstrich' | 'schutt';
 const DEFINES: Record<Surface, Record<string, string>> = {
   quader: {}, trommel: { ROUND: '' }, profil: { MOULDED: '' }, bronze: { MOULDED: '', CLIPPED: '', BRONZE: '' }, schutt: { DEBRIS: '' },
-  putz: { BUILT: '', PLASTER: '' }, ziegel: { BUILT: '' }, holz: { BUILT: '', WOOD: '' }, lack: { BUILT: '', WOOD: '', PAINTED: '' },
+  putz: { BUILT: '', PLASTER: '' }, ziegel: { BUILT: '' }, holz: { BUILT: '', WOOD: '' }, lack: { BUILT: '', WOOD: '', PAINTED: '' }, anstrich: { COATED: '' },
 };
 /** Welche Aufnahme die Haut zeigt und welche den Bruch, bei Putz die Ziegel und den Putz darauf */
 const SHOTS: Record<Surface, readonly [SurfacePhoto, SurfacePhoto]> = {
   quader: ['korn', 'bruch'], trommel: ['korn', 'bruch'], profil: ['korn', 'bruch'], bronze: ['korn', 'bruch'], schutt: ['korn', 'bruch'],
-  putz: ['ziegel', 'putz'], ziegel: ['ziegel', 'bruch'], holz: ['bretter', 'bruch'], lack: ['bretter', 'bruch'],
+  putz: ['ziegel', 'putz'], ziegel: ['ziegel', 'bruch'], holz: ['bretter', 'bruch'], lack: ['bretter', 'bruch'], anstrich: ['korn', 'bruch'],
 };
 /** Diese Oberflaechen brauchen je Block seine Lage im Bauwerk, siehe `BlockMesh.rooted` */
 export const BUILT_SURFACES: ReadonlySet<Surface> = new Set(['putz', 'ziegel', 'holz', 'lack']);
 
 /** Stein, Kupfer, Putz, Ziegel und Holz ganz aus dem Shader: Lagen, Korn, Russ, Fugen, Risse und eine eigene Bruchflaeche */
 export function createSandstone(look: Look, surface: Surface = 'quader') {
-  const metal = surface === 'bronze', { colors } = look, base = surface === 'putz' ? colors.plaster : BUILT_SURFACES.has(surface) || surface === 'schutt' ? 0xffffff : metal ? colors.copper : colors.stone;
+  const metal = surface === 'bronze', coated = surface === 'anstrich', photo = look.photo && !metal && !coated, { colors } = look, base = surface === 'putz' ? colors.plaster : coated || BUILT_SURFACES.has(surface) || surface === 'schutt' ? 0xffffff : metal ? colors.copper : colors.stone;
   const mat = new THREE.MeshStandardMaterial({ color: base, roughness: metal ? 1 : 0.94, metalness: metal ? 0.15 : 0 });
-  mat.defines = { ...mat.defines, SANDSTONE: '', ...DEFINES[surface], ...(look.photo && !metal && { PHOTO: '' }) };
+  mat.defines = { ...mat.defines, SANDSTONE: '', ...DEFINES[surface], ...(photo && { PHOTO: '' }) };
   mat.onBeforeCompile = (s) => {
     const color = (hex: number) => ({ value: new THREE.Color(hex) });
-    Object.assign(s.uniforms, { uNoise: { value: stoneNoise() }, uOrange: color(ORANGE), uFresh: color(metal ? colors.scrap : colors.fresh), uPatina: color(colors.patina), uBrick: color(colors.brick), uWood: color(colors.wood) }, look.photo && !metal ? { ...surfaceUniforms(SHOTS[surface][0]), ...surfaceUniforms(SHOTS[surface][1], 'B') } : {});
+    Object.assign(s.uniforms, { uNoise: { value: stoneNoise() }, uOrange: color(ORANGE), uFresh: color(metal ? colors.scrap : colors.fresh), uPatina: color(colors.patina), uBrick: color(colors.brick), uWood: color(colors.wood) }, coated && { uCoat: { value: [colors.weiss, colors.blau, colors.gelb, colors.rot, colors.blei].map((hex) => new THREE.Color(hex)) } }, photo ? { ...surfaceUniforms(SHOTS[surface][0]), ...surfaceUniforms(SHOTS[surface][1], 'B') } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', VERTEX).replace('#include <beginnormal_vertex>', NORMAL).replace('#include <begin_vertex>', PLACE);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', COMMON).replace('#include <color_fragment>', STONE)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor *= stoneRough;')

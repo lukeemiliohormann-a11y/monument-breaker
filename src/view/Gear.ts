@@ -46,7 +46,7 @@ export class Gear {
     const max = balance.nodes.raeumroboter.max;
     this.body = this.many(robotBody(), paint, max);
     this.arm = this.many(robotArm(), paint, max);
-    const rubble = look.finished ? (look.place === 'park' ? [colors.plaster, colors.brick, colors.brick, colors.stone] : [colors.stone, colors.fresh]) : [0x9a9a98];
+    const rubble = look.finished ? (look.place === 'park' ? [colors.plaster, colors.brick, colors.brick, colors.stone] : look.place === 'hyde' ? [0xb9cfc8, colors.blau, colors.wood, colors.weiss, colors.blei] : [colors.stone, colors.fresh]) : [0x9a9a98];
     this.load = this.many(robotLoad(rubble), paint, max);
     const glow = this.keep(new THREE.MeshStandardMaterial({ color: 0xe8f4ff, emissive: 0xcfe9ff, emissiveIntensity: 2.4, roughness: 0.3 }));
     this.lamps = this.many(robotLamps(), glow, max, false);

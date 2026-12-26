@@ -1,5 +1,6 @@
 import type { BuildingId } from '../sim/Economy';
 import type { PartDef } from '../sim/part';
+import { hall, hallCore } from './conservatory';
 import { dress, type Element } from './ornament';
 import type { ShapeId } from './shapes';
 
@@ -88,11 +89,12 @@ function house(p: PartDef): Element[] {
 
 /** Verkleidung eines Bauteils in seinem Bauwerk. Statik und Treffer rechnen weiter mit dem Quader. */
 export function outfit(building: BuildingId, p: PartDef): Element[] | null {
-  return building === 'kassenhaus' ? house(p) : dress(p);
+  return building === 'kassenhaus' ? house(p) : building === 'kristallpalast' ? hall(p) : dress(p);
 }
 
-/** Woraus die Bruchstuecke bestehen: Ziegel, verputzte Ziegel oder Holz. `null` heisst Sandstein. */
+/** Woraus die Bruchstuecke bestehen: Ziegel, verputzte Ziegel, Holz oder Eisen. `null` heisst Sandstein. */
 export function core(building: BuildingId, p: PartDef): ShapeId | null {
+  if (building === 'kristallpalast') return hallCore(p);
   if (building !== 'kassenhaus') return null;
   if (p.kind === 'dach' || p.material === 'holz') return 'bohle';
   if (p.kind === 'schild') return 'tafel';

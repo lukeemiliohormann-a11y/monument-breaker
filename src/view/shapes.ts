@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { chariot, horse, victory } from './sculpt';
+import { IRONWORK } from './ironwork';
 import { box, cutout, facets, Solid, turned, type Point, type V3 } from './solid';
 
 /** Profil rund um einen Quader, mit Gehrung an den Ecken. Hoehe in Metern, Breite und Tiefe je Instanz. */
@@ -116,10 +117,10 @@ function snake(): Point[] {
   return [...one, ...two.reverse()];
 }
 
-/** `stein` und `metall` stehen in Metern, die anderen sind Einheitskoerper: Sandstein, Putz, Ziegel, rohes und gestrichenes Holz */
-export type Fabric = 'stein' | 'metall' | 'quader' | 'trommel' | 'putz' | 'ziegel' | 'holz' | 'lack';
+/** `stein` und `metall` stehen in Metern, die anderen sind Einheitskoerper: Sandstein, Putz, Ziegel, rohes und gestrichenes Holz, bemaltes Eisen, Fensterglas und geschliffenes Glas */
+export type Fabric = 'stein' | 'metall' | 'quader' | 'trommel' | 'putz' | 'ziegel' | 'holz' | 'lack' | 'anstrich' | 'glas' | 'kristall';
 type Cube = 'wand' | 'pfeiler' | 'bohle' | 'tafel';
-export type ShapeId = keyof typeof rings | Cube | `buchstabe_${keyof typeof LETTERS}` | 'traufe' | 'falz' | 'klingel' | keyof typeof lathes | 'triglyph' | 'trommel' | 'keil' | 'pferd' | 'wagen' | 'viktoria';
+export type ShapeId = keyof typeof IRONWORK | keyof typeof rings | Cube | `buchstabe_${keyof typeof LETTERS}` | 'traufe' | 'falz' | 'klingel' | keyof typeof lathes | 'triglyph' | 'trommel' | 'keil' | 'pferd' | 'wagen' | 'viktoria';
 
 const stone = (size: V3, fill: (s: Solid) => void, fabric: Fabric = 'stein') => ({ size, fabric, build: () => { const s = new Solid(); fill(s); return s.build(); } });
 
@@ -127,6 +128,7 @@ const cube = (fabric: Fabric) => stone([4, 1, 3], (s) => box(s, [0, 0, 0], [0.5,
 
 /** Alle Bauteile. `size` ist eine uebliche Groesse und dient den Tests. */
 export const SHAPES = {
+  ...IRONWORK,
   ...(Object.fromEntries(Object.entries(rings).map(([id, p]) => [id, stone([4, p[p.length - 1][1], 3], (s) => ring(s, p))])) as Record<keyof typeof rings, ReturnType<typeof stone>>),
   ...(Object.fromEntries(Object.entries(lathes).map(([id, p]) => [id, stone([1, 1, 1], (s) => turned(s, p, 28))])) as Record<keyof typeof lathes, ReturnType<typeof stone>>),
   triglyph: stone([1, 1, 1], triglyph),

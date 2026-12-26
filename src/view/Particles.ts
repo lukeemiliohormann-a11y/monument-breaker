@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { splinter } from './boulder';
 import type { Material, Vec3 } from '../sim/part';
 import { debris, type Grit } from './Blocks';
 import { BlockMesh, createBlockMaterial } from './blockMaterial';
@@ -81,10 +82,10 @@ export class Particles {
   private spin = new THREE.Quaternion();
 
   constructor(look: Look) {
-    const park = look.finished && look.place === 'park';
+    const park = look.finished && look.place !== 'platz';
     if (park) this.grit = debris(look);
     this.material = look.finished ? createSandstone(look, park ? 'schutt' : 'quader') : createBlockMaterial();
-    this.blocks = new BlockMesh(SPLINTERS, this.material, false, look.finished ? rock() : undefined);
+    this.blocks = new BlockMesh(SPLINTERS, this.material, false, look.finished ? (look.place === 'hyde' ? splinter() : rock()) : undefined);
     const quad = new THREE.PlaneGeometry(1, 1);
     const geo = new THREE.InstancedBufferGeometry();
     geo.index = quad.index;

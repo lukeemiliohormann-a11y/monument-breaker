@@ -18,6 +18,9 @@ const MACHINES: readonly string[] = ['vacuum', 'motor', 'belt', 'diesel', 'hum']
 const VOICE: Record<Material, Bank> = { stein: 'stein', holz: 'holz', eisen: 'iron', glas: 'glass' };
 
 type Bus = 'world' | 'impact';
+/** Was in `d` Metern vom Klang uebrig ist. `reach` sagt, wie weit er traegt: ein Loeffel 5 m, eine Scheibe von 24 Fuss durch die halbe Halle. */
+export const carry = (d: number, reach = 5) => 1 / (1 + (Math.max(0, d - 1.5) / reach) ** 1.4);
+export const PANE_REACH = 24;
 /** Hoechstzahl gleichzeitiger Stimmen. Der grosse Aufschlag hat Reserve, auch wenn vorher alles birst. */
 export const admits = (voices: number, bus: Bus) => voices <= (bus === 'impact' ? 60 : 40);
 
@@ -40,7 +43,7 @@ export class AudioEngine {
   private calm!: GainNode;
   /** Voegel, Laub und Stadt, je nach Ort; verstummen beim Einsturz */
   private life!: GainNode;
-  private where: Place | null = null;
+  private where: Exclude<Place, 'hyde'> | null = null;
   private loops = new Map<Bank, GainNode>();
   private driven = new Map<Bank, number>();
   private spools = new Map<Bank, AudioBufferSourceNode>();
@@ -92,8 +95,9 @@ export class AudioEngine {
 
   /** Welcher Ort klingt: der Pariser Platz, der Park oder, mit `null`, der stille graue Prototyp */
   place(where: Place | null) {
-    this.where = where;
-    if (where) { this.bake('fall'); this.bake(where); }
+    // Der Hyde Park klingt wie der Park am Kassenhaus
+    this.where = where === 'hyde' ? 'park' : where;
+    if (this.where) { this.bake('fall'); this.bake(this.where); }
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     this.life.gain.setTargetAtTime(where ? 1 : 0, now, 0.5);
@@ -151,7 +155,7 @@ export class AudioEngine {
 
   listen(pos: Vec3, yaw: number) { this.ear = pos; this.yaw = yaw; }
 
-  private play(bank: Bank, gain: number, o: { rate?: number; at?: Vec3; gap?: number; bus?: Bus; wet?: number; low?: number; delay?: number } = {}) {
+  private play(bank: Bank, gain: number, o: { rate?: number; at?: Vec3; gap?: number; bus?: Bus; wet?: number; low?: number; delay?: number; reach?: number } = {}) {
     const { ctx } = this;
     if (!ctx || !admits(this.voices, o.bus ?? 'world')) return;
     const now = ctx.currentTime;
@@ -168,7 +172,7 @@ export class AudioEngine {
     let near = 1, pan = 0;
     if (o.at) {
       const dx = o.at[0] - this.ear[0], dy = o.at[1] - this.ear[1], dz = o.at[2] - this.ear[2], d = Math.hypot(dx, dy, dz);
-      near = 1 / (1 + (Math.max(0, d - 1.5) / 5) ** 1.4);
+      near = carry(d, o.reach);
       if (o.bus === 'impact') near = Math.max(0.8, near);
       pan = d > 0.01 ? Math.max(-0.8, Math.min(0.8, ((dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw)) / d) * 0.8)) : 0;
     }
@@ -203,7 +207,7 @@ export class AudioEngine {
     this.play(material === 'stein' ? 'break' : VOICE[material], 0.6, { at, gap: 0.035, rate: (material === 'eisen' ? 0.55 : 0.88) + Math.random() * 0.2, wet: 0.5 });
   }
   /** Eine Scheibe zerspringt. Laeuft die Welle durchs Dach, klingt jede etwas anders. */
-  shatter(at: Vec3) { this.play('shatter', 0.75, { at, gap: 0.03, rate: 0.82 + Math.random() * 0.36, wet: 0.5 }); }
+  shatter(at: Vec3) { this.play('shatter', 0.75, { at, gap: 0.03, rate: 0.82 + Math.random() * 0.36, wet: 0.5, reach: PANE_REACH }); }
   land(at: Vec3, speed: number, size: number) {
     this.play('thud', Math.min(0.8, 0.09 * speed), { at, gap: 0.022, rate: Math.max(0.6, 1.5 - size * 1.4) * (0.92 + Math.random() * 0.16), wet: 0.2 });
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { admits } from '../../src/view/AudioEngine';
+import { admits, carry, PANE_REACH } from '../../src/view/AudioEngine';
 import { DustFront } from '../../src/view/DustFront';
 import { SITES } from '../../src/world/site';
 
@@ -54,4 +54,13 @@ it('der Aufschlag klingt auch, wenn das Bersten der Saeulen schon alle Stimmen b
   expect(admits(41, 'world')).toBe(false);
   expect(admits(41, 'impact')).toBe(true);
   expect(admits(80, 'impact')).toBe(false);
+});
+
+describe('Reichweite', () => {
+  it('eine berstende Scheibe traegt durch die Halle, ein Loeffelschlag nicht', () => {
+    expect(carry(50, PANE_REACH)).toBeGreaterThan(0.12);
+    expect(carry(50)).toBeLessThan(0.05);
+    // Aus der Naehe klingt beides wie bisher
+    expect(carry(1, PANE_REACH)).toBe(carry(1));
+  });
 });

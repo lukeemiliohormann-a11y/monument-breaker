@@ -5,12 +5,13 @@ import type { StructuralPart } from '../sim/statics/StructuralGraph';
 import type { Piece as DebrisPiece } from '../world/PhysicsWorld';
 import type { Session } from '../world/Session';
 import { BlockMesh, columnGeometry, createBlockMaterial } from './blockMaterial';
-import { createGlass, glazing, lay, type Slat } from './panes';
+import { crystal, signed, TRIFLES } from './conservatory';
+import { createCrystal, createGlass, glazing, lay, type Slat } from './panes';
 import { FIGURES, glyph, type Decor } from './decor';
 import type { Look } from './looks';
 import { SHAFT } from './ornament';
 import { core, outfit } from './pavilion';
-import { boulder } from './boulder';
+import { boulder, splinter } from './boulder';
 import { Carpet } from './Carpet';
 import { BUILT_SURFACES, createCaster, createSandstone, rock, type Surface } from './sandstone';
 import { shapeGeometry, SHAPES, type Fabric, type ShapeId } from './shapes';
@@ -25,7 +26,7 @@ const HUGE = 3.5;
 export const hash = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
 /** Ein Element der Verkleidung, fertig gerechnet gegen die Mitte seines Bauteils */
-interface Piece { mesh: BlockMesh; at: THREE.Matrix4; taper: readonly [number, number]; sides: number; paint: THREE.Color | null; from: readonly [number, number, number] }
+interface Piece { mesh: BlockMesh; at: THREE.Matrix4; taper: readonly [number, number]; sides: number; paint: THREE.Color | null; signed: boolean; from: readonly [number, number, number] }
 /** Ein fertig gerechneter Schuttkegel auf Hoehe null */
 interface Rock { at: THREE.Matrix4; tone: number | THREE.Color; seed: number; scrap: boolean; cut: number;
   /** Rollt ueber die Kante: Versatz bis zu der Stelle, wo er liegen bleibt */
@@ -43,13 +44,21 @@ const CRUMB = 0.4, CASTING = 2600;
 const AIRBORNE = 300;
 /** Platz fuer die Bruchstuecke je Figur */
 const SPLIT = 1 + balance.physics.fragmentsPerPart;
-const SURFACES: Record<Fabric, Surface> = { stein: 'profil', metall: 'bronze', quader: 'quader', trommel: 'trommel', putz: 'putz', ziegel: 'ziegel', holz: 'holz', lack: 'lack' };
+const SURFACES: Record<Fabric, Surface> = { stein: 'profil', metall: 'bronze', quader: 'quader', trommel: 'trommel', putz: 'putz', ziegel: 'ziegel', holz: 'holz', lack: 'lack', anstrich: 'anstrich', glas: 'anstrich', kristall: 'anstrich' };
+/** Diese Stoffe zeichnet `createCrystal`, ohne Vorlauf in die Tiefe */
+const SEE_THROUGH: ReadonlySet<Fabric> = new Set(['glas', 'kristall']);
 
-/** Ein Brocken im gemischten Schutt. `cut` waehlt die Bruchflaeche im Shader: 2 Stein und Putz, 3 Mauerwerk mit Fugen, 4 Holz. */
-export interface Grit { color: THREE.Color; cut: 2 | 3 | 4; form: readonly [number, number, number] }
-/** Was vom Kassenhaus uebrig bleibt: Ziegel, Putzplatten, Moertel und etwas Holz */
-export function debris({ colors }: Look): Record<Material, Grit[]> {
+/** Ein Brocken im gemischten Schutt. `cut` waehlt die Bruchflaeche im Shader: 2 Stein und Putz, 3 Mauerwerk mit Fugen, 4 Holz, 5 bemaltes Eisen, 6 Glas. */
+export interface Grit { color: THREE.Color; cut: 2 | 3 | 4 | 5 | 6; form: readonly [number, number, number] }
+/** Was vom Kassenhaus uebrig bleibt: Ziegel, Putzplatten, Moertel und etwas Holz. Vom Kristallpalast: Scherben, bemaltes Eisen, Latten und Blei. */
+export function debris({ colors, place }: Look): Record<Material, Grit[]> {
   const some = (n: number, hex: number, cut: Grit['cut'], form: Grit['form']) => Array.from({ length: n }, (_, i): Grit => ({ color: new THREE.Color(hex).multiplyScalar(0.78 + (0.44 * (i + 0.5)) / n), cut, form }));
+  if (place === 'hyde') {
+    const shards = [...some(9, 0xa9c2bb, 6, [1.35, 0.045, 1.05]), ...some(4, 0x7fa39a, 6, [1.1, 0.045, 0.7])], bar = [2.6, 0.2, 0.26] as const;
+    const iron = [...some(4, colors.blau, 5, bar), ...some(2, colors.gelb, 5, bar), ...some(2, colors.rot, 5, bar), ...some(4, colors.weiss, 5, bar), ...some(2, colors.blei, 5, [1.4, 0.2, 1])];
+    const timber = [...some(3, colors.wood, 4, [2.5, 0.12, 0.42]), ...some(2, colors.weiss, 4, [2.2, 0.1, 0.5])];
+    return { eisen: iron, glas: shards, stein: [...shards, ...iron], holz: timber };
+  }
   const stein = some(3, colors.stone, 2, [0.8, 0.7, 0.75]);
   return {
     eisen: stein, glas: stein,
@@ -83,7 +92,9 @@ export class Blocks {
   private shapes = new Map<ShapeId, BlockMesh>();
   private dressed = new Map<number, Piece[]>();
   /** Woraus ein Bruchstueck besteht, wenn nicht aus Sandstein */
-  private cores = new Map<number, { mesh: BlockMesh; paint: THREE.Color | null; roofed: boolean }>();
+  private cores = new Map<number, { mesh: BlockMesh; paint: THREE.Color | null; roofed: boolean;
+    /** Laengs x gezeichnet: Liegt das Stueck laengs z, dreht es sich mit */
+    along: boolean }>();
   /** Farben des Schutts im Park, leer am Tor */
   private mix: Grit[] = [];
   private decor = new Map<number, Decor[]>();
@@ -116,14 +127,15 @@ export class Blocks {
     const { def, graph } = session.sim, solid = graph.parts.reduce((a, { halfExtents: [x, y, z], fill }) => a + 8 * x * y * z * (fill ?? 1), 0);
     this.bulk = BULK * Math.min(1, solid / def.substance / DENSE);
     const panes = parts.filter((p) => p.material === 'glas' && !p.round);
-    for (const p of panes) this.glazed.set(p.id, glazing(p));
+    // Im fertigen Aussehen stecken Sprossen und Masswerk in der Verkleidung
+    for (const p of panes) this.glazed.set(p.id, look.finished ? { panes: crystal(p), bars: [] } : glazing(p));
     const all = [...this.glazed.values()], count = (k: 'panes' | 'bars') => all.reduce((a, g) => a + g[k].length, 0), bars = count('bars');
-    if (panes.length) this.glass = new BlockMesh(count('panes'), this.keep(createGlass()), false);
+    if (panes.length) this.glass = new BlockMesh(count('panes'), this.keep(look.finished ? createCrystal(look) : createGlass()), false);
     if (this.glass) { this.glass.mesh.renderOrder = 1; this.group.add(this.glass.mesh); }
     this.moving = new BlockMesh(720 + bars, plain);
-    const park = look.finished && look.place === 'park';
-    if (park) { const { stein, holz } = debris(look); this.mix = [...stein, ...holz.slice(1)]; }
-    this.rubble = new BlockMesh(look.photo ? 7000 : look.finished ? 4000 : 1500, park ? this.keep(createSandstone(look, 'schutt')) : plain, true, look.photo ? boulder() : look.finished ? rock() : undefined);
+    const park = look.finished && look.place !== 'platz';
+    if (park) { const { stein, holz } = debris(look); this.mix = [...stein, ...(look.place === 'park' ? holz.slice(1) : holz)]; }
+    this.rubble = new BlockMesh(look.photo ? 7000 : look.finished ? 4000 : 1500, park ? this.keep(createSandstone(look, 'schutt')) : plain, true, look.place === 'hyde' ? splinter() : look.photo ? boulder() : look.finished ? rock() : undefined);
     if (look.photo) this.group.add((this.carpet = new Carpet(look)).mesh);
     this.standing = new BlockMesh(parts.length + 120 + bars, plain);
     if (look.finished) {
@@ -147,26 +159,29 @@ export class Blocks {
     const once = <T>(make: (k: Fabric) => T) => { const known = new Map<Fabric, T>(); return (k: Fabric) => { if (!known.has(k)) known.set(k, make(k)); return known.get(k)!; }; };
     const cloth = once((k) => (k === 'quader' ? plain : this.keep(createSandstone(this.look, SURFACES[k])))), caster = once((k) => this.keep(createCaster(SURFACES[k]))), ahead = once((k) => this.keep(createCaster(SURFACES[k], true)));
     for (const m of [this.standing, this.moving]) m.ahead(ahead('quader'));
+    const sheer = once((k) => this.keep(createCrystal(this.look, k === 'kristall')));
     for (const [id, n] of count) {
-      const shared = shapeGeometry(id), geo = new THREE.BufferGeometry(), kind = SHAPES[id].fabric;
+      const shared = shapeGeometry(id), geo = new THREE.BufferGeometry(), kind = SHAPES[id].fabric, clear = SEE_THROUGH.has(kind), trifle = TRIFLES.has(id);
       for (const [name, a] of Object.entries(shared.attributes)) geo.setAttribute(name, a);
       geo.setIndex(shared.getIndex());
-      const metal = kind === 'metall', mesh = new BlockMesh(metal ? n * SPLIT : broken.has(id) ? n + 320 : n, cloth(kind), true, geo);
+      const metal = kind === 'metall', mesh = new BlockMesh(metal ? n * SPLIT : broken.has(id) ? n + 320 : n, clear ? sheer(kind) : cloth(kind), !clear && !trifle, geo);
+      this.shapes.set(id, mesh);
+      if (clear) mesh.mesh.renderOrder = 1;
+      if (clear || trifle) continue;
       if (metal) mesh.clippable();
       if (BUILT_SURFACES.has(SURFACES[kind])) mesh.rooted();
       mesh.mesh.customDepthMaterial = caster(kind);
       mesh.ahead(ahead(kind));
-      this.shapes.set(id, mesh);
     }
     plans.forEach((plan, i) => {
       if (!plan.length) return;
       const inside = cores[i];
-      if (inside) this.cores.set(parts[i].id, { mesh: this.shapes.get(inside)!, paint: inside === 'tafel' ? this.tint(colors.paint, 'lack') : null, roofed: plan.some((e) => e.shape === 'traufe') });
+      if (inside) this.cores.set(parts[i].id, { mesh: this.shapes.get(inside)!, paint: inside === 'tafel' ? this.tint(colors.paint, 'lack') : inside === 'kristallschaft' ? this.tint(colors.kristall, 'kristall') : null, roofed: plan.some((e) => e.shape === 'traufe'), along: inside === 'feld' });
       this.dressed.set(parts[i].id, plan.map((e) => ({
-        mesh: this.shapes.get(e.shape)!, taper: e.taper ?? [1, 1], sides: e.sides ?? 15, from: [e.x, e.y, e.z],
+        mesh: this.shapes.get(e.shape)!, taper: e.taper ?? [1, 1], sides: e.sides ?? 15, signed: signed(e), from: [e.x, e.y, e.z],
         // Putz ist eine durchgehende Flaeche, sein Ton springt nicht von Block zu Block
         paint: e.paint === undefined ? (SHAPES[e.shape].fabric === 'putz' ? new THREE.Color().setScalar(0.95) : null) : this.tint(typeof e.paint === 'number' ? e.paint : colors[e.paint], SHAPES[e.shape].fabric),
-        at: new THREE.Matrix4().compose(this.p.set(e.x, e.y, e.z), this.q.setFromAxisAngle(this.axis.set(0, 1, 0), e.yaw ?? 0), this.s.set(e.w, e.h, e.d)),
+        at: new THREE.Matrix4().compose(this.p.set(e.x, e.y, e.z), this.q.setFromAxisAngle(this.axis.set(0, 1, 0), e.yaw ?? 0).multiply(this.q2.setFromAxisAngle(this.axis.set(0, 0, 1), e.turn ?? 0)), this.s.set(e.w, e.h, e.d)),
       })));
     });
     return this.shapes.get('trommel')!;
@@ -189,16 +204,16 @@ export class Blocks {
   /** Ein ganzes Bauteil: verkleidet, sonst Quader, Trommel oder Figur */
   private part(target: BlockMesh, p: StructuralPart, x: number, y: number, z: number, half: readonly [number, number, number], wound: number, alarm: number, seed: number, tint = 0) {
     const tone = this.tone(p), figure = p.label && FIGURES[p.label], dressed = this.dressed.get(p.id);
+    const glazed = this.glazed.get(p.id);
     if (dressed) {
       for (const e of dressed) {
         const at = this.local.copy(e.at).elements;
         at[12] += x; at[13] += y; at[14] += z;
         e.mesh.home = [p.pos[0] + e.from[0], p.pos[1] + e.from[1], p.pos[2] + e.from[2]];
-        e.mesh.push(this.m.multiplyMatrices(this.base, this.local), e.paint ?? tone, wound, alarm, seed, tint, 0, e.taper, e.sides);
+        e.mesh.push(this.m.multiplyMatrices(this.base, this.local), e.paint ?? tone, wound, alarm, seed, e.signed ? tint : 0, 0, e.taper, e.sides);
       }
-      return;
+      if (!glazed) return;
     }
-    const glazed = this.glazed.get(p.id);
     if (glazed) {
       // Schwingt die Scheibe, zittert sie aus ihrer Ebene heraus
       const ring = this.session.resonance.of(p.id), k = ring > 0.05 ? Math.sin(this.clock * 90 + p.id) * 0.05 * Math.min(1, ring) : 0;
@@ -341,9 +356,10 @@ export class Blocks {
     }
     const inside = this.cores.get(part.id);
     if (inside) {
-      const { mesh, paint, roofed } = inside, tone = this.tone(part);
+      const { mesh, paint, roofed, along } = inside, tone = this.tone(part);
       mesh.home = within ? part.pos.map((v, k) => v + within[k]) : part.pos;
-      this.local.makeScale(2 * a, 2 * b, 2 * d).setPosition(x, y, z);
+      if (along && d > a) this.local.makeRotationY(Math.PI / 2).scale(this.s.set(2 * d, 2 * b, 2 * a)).setPosition(x, y, z);
+      else this.local.makeScale(2 * a, 2 * b, 2 * d).setPosition(x, y, z);
       mesh.push(this.m.multiplyMatrices(this.base, this.local), paint ?? tone, 0, 0, seed, 0, 1);
       // Auf den Resten des Dachs klebt noch das Blech
       if (roofed && (!within || within[1] + b > part.halfExtents[1] - 0.01)) this.block(this.shapes.get('falz')!, this.base, x, y + b + 0.008, z, 2 * a + 0.03, 0.022, 2 * d + 0.03, tone, 0, 0, seed);

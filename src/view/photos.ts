@@ -13,6 +13,7 @@ export type SkyPhoto = 'abend' | 'vormittag';
 export const NEEDS: Record<Look['place'], readonly (SurfacePhoto | Sheet)[]> = {
   platz: ['korn', 'bruch', 'platten', 'pflaster', 'schutt', 'rasen', 'rinde', 'zweige', 'putz', 'bretter'],
   park: ['korn', 'bruch', 'ziegel', 'putz', 'bretter', 'kies', 'schutt', 'rasen', 'rinde', 'zweige'],
+  hyde: ['korn', 'bruch', 'bretter', 'kies', 'schutt', 'rasen', 'rinde', 'zweige'],
 };
 const files = import.meta.glob<string>('./photo/*.{webp,jpg}', { eager: true, query: '?url', import: 'default' });
 export const fileOf = (name: string) => files[`./photo/${name}.webp`] ?? files[`./photo/${name}.jpg`];

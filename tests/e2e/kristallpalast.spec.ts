@@ -103,3 +103,31 @@ test('Hinter dem Leuchtturm wartet der Kristallpalast, mit Glasklang und Muldenk
   expect(after).toBeGreaterThan(before);
   expect(errors).toEqual([]);
 });
+
+test('Das neue Aussehen des Palasts laeuft in der Vorschau fehlerfrei durch einen Einsturz', async ({ page }) => {
+  const errors = watch(page);
+  await page.goto('/?probe=kristall&test=1');
+  await page.waitForFunction(() => window.__spoon);
+  await page.mouse.click(640, 360);
+  await until(page, (s) => s.active);
+  const look = async (name: string, x: number, z: number, yaw: number, pitch: number) => {
+    await page.evaluate(([x, z, yaw, pitch]) => { window.__spoon.teleport(x, 0, z); window.__spoon.look(yaw, pitch); }, [x, z, yaw, pitch]);
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `artifacts/phase3/kristall-${name}.png` });
+    const s = await state(page);
+    expect(s.calls, name).toBeLessThanOrEqual(300);
+    expect(s.triangles, name).toBeLessThanOrEqual(1_500_000);
+  };
+  await look('aussen', -45, 88, -0.7, 0.18);
+  await look('schiff', 0, 58, 0, 0.3);
+  await look('brunnen', 4, 14, 0.2, 0.2);
+  await look('fluegel', 40, 60, -1.3, 0.12);
+  await page.evaluate(() => { window.__spoon.teleport(-42, 0, 5); window.__spoon.look(-1.9, 0.15); });
+  await page.evaluate(() => { window.__spoon.breakPart('dachglas-14-2'); for (const n of ['saeule-innen-l-4-0', 'saeule-aussen-l-4-0']) window.__spoon.breakPart(n); });
+  await until(page, (s) => s.filming);
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'artifacts/phase3/kristall-sturz.png' });
+  await until(page, (s) => !s.filming && s.heaps > 20);
+  await look('schutt', -22, -30, -1.3, -0.12);
+  expect(errors).toEqual([]);
+});

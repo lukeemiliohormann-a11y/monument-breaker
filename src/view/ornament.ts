@@ -1,4 +1,5 @@
 import type { PartDef } from '../sim/part';
+import type { Look } from './looks';
 import type { ShapeId } from './shapes';
 
 export interface Element {
@@ -7,12 +8,14 @@ export interface Element {
   x: number; y: number; z: number;
   w: number; h: number; d: number;
   yaw?: number;
+  /** Drehung in der Ansicht von vorn, fuer Bogenstuecke */
+  turn?: number;
   /** Verhaeltnis von oben zu unten, in Breite und Tiefe */
   taper?: readonly [number, number];
   /** Welche Seiten das Profil zeigen: 1 rechts, 2 links, 4 vorne, 8 hinten. Verdeckte Stoesse bleiben glatt. */
   sides?: number;
   /** Anstrich: eine Farbe des Aussehens oder ein fester Ton */
-  paint?: 'paint' | 'letter' | number;
+  paint?: keyof Look['colors'] | number;
 }
 
 const RIGHT = 1, LEFT = 2, FRONT = 4, BACK = 8, ALL = 15;

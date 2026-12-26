@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { BUILDING_IDS, type BuildingId } from '../../src/sim/Economy';
-import { EVENING, EVENING_PHOTO, GREY, LOOKS, MORNING, MORNING_PHOTO, type Look } from '../../src/view/looks';
+import { EVENING, EVENING_PHOTO, GREY, LOOKS, MAYDAY, MORNING, MORNING_PHOTO, type Look } from '../../src/view/looks';
 import { noiseVolume } from '../../src/view/stoneNoise';
 import { ORANGE } from '../../src/view/palette';
 
@@ -17,7 +17,7 @@ describe('Aussehen', () => {
     for (const { name, hsl } of colors(GREY)) expect(chroma(hsl), name).toBeLessThan(0.06);
   });
 
-  it.each([['Abendlicht', EVENING], ['Morgenlicht', MORNING], ['Abendlicht mit Aufnahmen', EVENING_PHOTO], ['Morgenlicht mit Aufnahmen', MORNING_PHOTO]])('im %s bleibt Orange allein das Zeichen fuer Schwachstellen und Verkaufspunkte', (_, look) => {
+  it.each([['Abendlicht', EVENING], ['Morgenlicht', MORNING], ['Abendlicht mit Aufnahmen', EVENING_PHOTO], ['Morgenlicht mit Aufnahmen', MORNING_PHOTO], ['Kristallpalast im Mai', MAYDAY]])('im %s bleibt Orange allein das Zeichen fuer Schwachstellen und Verkaufspunkte', (_, look) => {
     const signal = new THREE.Color(ORANGE).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
     for (const { name, hsl } of colors(look)) {
       const hue = Math.abs(((hsl.h - signal.h + 1.5) % 1) - 0.5) * 360;

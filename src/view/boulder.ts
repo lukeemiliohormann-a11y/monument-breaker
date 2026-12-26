@@ -36,3 +36,15 @@ export function boulder(seed = 5, cuts = 13) {
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   return geo;
 }
+
+/** Abgerissene Leiste, laengs x, mit schraegen Enden. Flach gedrueckt ist sie eine vierkantige Scherbe. Kantenlaenge etwa 1. */
+export function splinter() {
+  const plan = [[-0.5, -0.5], [0.37, -0.47], [0.52, 0.44], [-0.4, 0.5]] as const, pos: number[] = [];
+  const at = (k: number, y: number) => [plan[k % 4][0], y, plan[k % 4][1]], tri = (...ps: number[][]) => pos.push(...ps.flat());
+  for (const y of [0.5, -0.5]) for (const k of [1, 2]) { const [a, b, c] = [at(0, y), at(k, y), at(k + 1, y)]; if (y > 0) tri(a, c, b); else tri(a, b, c); }
+  for (let k = 0; k < 4; k++) { const [a, b, c, d] = [at(k, -0.5), at(k + 1, -0.5), at(k + 1, 0.5), at(k, 0.5)]; tri(a, c, b); tri(a, d, c); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
