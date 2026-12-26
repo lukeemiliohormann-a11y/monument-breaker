@@ -2,10 +2,12 @@ import balance from '../data/balance.json';
 import { Economy, type BuildingId, type ItemId, type ToolId } from '../sim/Economy';
 import type { Vec3 } from '../sim/part';
 import { SAVE_VERSION, type SaveGame } from '../sim/save';
+import { Resonance } from '../sim/Resonance';
 import { Simulation } from '../sim/Simulation';
 import { Crew } from './Crew';
 import { Arsenal } from './Arsenal';
 import { Barges } from './Barges';
+import { Trucks } from './Trucks';
 import { beltOf } from './belts';
 import type { WorldEvent } from './events';
 import { Loader, type Block } from './Loader';
@@ -25,7 +27,7 @@ export interface Input { side: number; forward: number; yaw: number; pitch: numb
   enter?: boolean }
 export const IDLE: Input = { side: 0, forward: 0, yaw: 0, pitch: 0, jump: false, attack: false, trigger: false, enter: false };
 
-const T = balance.traits;
+const T = balance.traits, R = balance.resonance;
 
 type Seller = Extract<WorldEvent, { type: 'sell' }>['by'];
 
@@ -39,6 +41,9 @@ export class Session {
   readonly fleet: Fleet;
   readonly arsenal: Arsenal;
   private readonly fleetAtSea: Barges;
+  private readonly haulers: Trucks;
+  /** Wie stark das Glas gerade schwingt */
+  readonly resonance: Resonance;
   readonly site: Site;
   /** Steht da, sobald er gekauft ist */
   loader: Loader | null = null;
@@ -79,6 +84,8 @@ export class Session {
     this.player = new Player(this.physics, this.site.spawn);
     this.heaps = new Heaps(this.sim, this.physics, this.site.half);
     this.fleetAtSea = new Barges(this.heaps, this.site);
+    this.haulers = new Trucks(this.heaps, this.site);
+    this.resonance = new Resonance(this.sim.graph);
     this.view.yaw = this.site.yaw ?? 0;
     this.crew = new Crew(this.sim, this.site.crew);
     this.arsenal = new Arsenal(this.sim.economy, this.physics);
@@ -99,6 +106,7 @@ export class Session {
   ammo(tool: ToolId) { return this.arsenal.ammo(tool); }
 
   get barges() { return this.fleetAtSea.list; }
+  get trucks() { return this.haulers.list; }
 
   private raised() { return this.site.chutes.slice(0, this.chutes); }
   belts() { const level = this.sim.economy.levels.foerderband; return level ? this.raised().map((c) => beltOf(c, level)) : []; }
@@ -159,6 +167,7 @@ export class Session {
     this.throwCharges(out);
     this.drive(input, out);
     this.shake(out);
+    this.sing(out);
     const statics = sim.step(STEP);
     for (const id of statics.crackStarted) this.events.push({ type: 'crack', part: id, pos: sim.graph.parts[id].pos });
     for (const b of statics.broken) this.rubble(b.id, b.rest, out, 0.9, this.fall(b.rest));
@@ -175,7 +184,9 @@ export class Session {
         half: [0, 1, 2].map((k) => Math.max(...parts.map((p) => Math.abs(p.pos[k] - pos[k]) + p.halfExtents[k]))) as unknown as Vec3 });
     }
 
+    const seen = this.events.length;
     this.physics.step(STEP, out);
+    this.tremble(this.events.slice(seen), out);
     for (const c of out.crushed) {
       if (!sim.graph.isStanding(c.part)) continue;
       const p = sim.graph.parts[c.part];
@@ -187,6 +198,7 @@ export class Session {
     if (statics.broken.length || statics.clusters.length || out.crushed.length) { this.heaps.recheck(); this.fleet.changed(); }
     const belt = sim.economy.beltRate();
     if (belt) this.heaps.convey(STEP, this.belts(), belt * STEP);
+    this.haulers.step(STEP, sim.economy.trucks(), sim.economy.truckRate() * STEP, player.pos);
     this.fleetAtSea.step(STEP, sim.economy.barges(), sim.economy.bargeRate() * STEP);
     this.heaps.step(STEP, player.chest(), this.events, (amount, gain, by, at) => this.book(by, amount, gain, at), !this.driving);
     this.fleet.step(STEP, player.pos, (amount, gain, at) => this.book('roboter', amount, gain, at), this.events);
@@ -227,10 +239,11 @@ export class Session {
     const p = this.sim.graph.parts[id];
     this.fleet.changed();
     this.physics.removePart(id);
-    const piece = { offset: [0, 0, 0] as Vec3, half: p.halfExtents, substance, material: p.material, part: id, round: p.round };
+    const piece = { offset: [0, 0, 0] as Vec3, half: p.halfExtents, substance, material: p.material, part: id, round: p.round, fill: p.fill };
     this.physics.scatter([piece], p.pos, [0, 0, 0, 1], push, [0, 0, 0], chain, burst, out);
     this.shocks.push({ pos: p.pos, substance, skip: id });
-    this.events.push({ type: 'break', part: id, pos: p.pos, half: p.halfExtents, material: p.material });
+    if (p.material === 'glas') this.events.push({ type: 'shatter', part: id, pos: p.pos, half: p.halfExtents });
+    else this.events.push({ type: 'break', part: id, pos: p.pos, half: p.halfExtents, material: p.material });
   }
 
   /** Kettenreaktion: Truemmer beschaedigen Nachbarteile. Jede Welle ist schwaecher als die vorige. */
@@ -250,6 +263,29 @@ export class Session {
         this.events.push({ type: 'neighbour', part: p.id, pos: p.pos, material: p.material, substance: r.substance });
         if (r.broke) { this.rubble(p.id, r.rest, out, 0.8, this.fall(r.rest)); this.heaps.recheck(); }
       }
+    }
+  }
+
+  /** Schwingendes Glas: Was zu laut wird, zerspringt und stoesst seine Nachbarn an */
+  private sing(out: PhysicsOutput) {
+    const burst = this.resonance.step(STEP, R.carry + R.carryPerLevel * this.sim.economy.levels.resonanz);
+    for (const id of burst) { const rest = this.sim.crush(id); this.rubble(id, rest, out, 0, this.fall(rest)); }
+    if (!burst.length) return;
+    this.bank(out);
+    this.heaps.recheck();
+  }
+
+  /** Schlaegt ein Verband auf, bebt das Glas. Mit Schwerem Aufprall leiden auch die Stuetzen in der Naehe. */
+  private tremble(events: WorldEvent[], out: PhysicsOutput) {
+    const { sim } = this, level = sim.economy.levels.schwerer_aufprall;
+    for (const e of events) {
+      if (e.type !== 'impact' || !e.first) continue;
+      this.resonance.ring(e.pos, R.fall);
+      if (!level) continue;
+      const near = sim.graph.parts.filter((p) => p.row !== null && sim.graph.isStanding(p.id)
+        && distance(nearestOnBox(p.pos, p.halfExtents, e.pos), e.pos) < balance.tremor.radius);
+      for (const p of near) this.wound(p.id, (balance.nodes.schwerer_aufprall.effect * level * e.substance * sim.def.hardness) / near.length, nearestOnBox(p.pos, p.halfExtents, e.pos), out, 0.8);
+      if (near.length) this.heaps.recheck();
     }
   }
 
@@ -409,6 +445,7 @@ export class Session {
       this.rubble(p.id, r.rest, out, 1.6, this.fall(r.rest), add(scale(out3, -push / n), scale(dir, push * 0.6)));
     }
     this.physics.burst(at, spec.radius * 1.6, spec.push);
+    this.resonance.ring(at, R.blast * share);
     this.heaps.recheck();
     this.events.push({ type: 'blast', pos: at, radius: spec.radius, tool, hits: near.length, damage: most, crit, echo });
   }
@@ -483,6 +520,7 @@ export class Session {
     const p = graph.parts[part];
     const pos = nearestOnBox(p.pos, p.halfExtents, aim.pos);
     this.events.push({ type: 'hit', part, pos, normal: aim.normal, material: p.material, damage: r.damage, substance: r.substance, weak, crit: r.crit, power, tool });
+    this.resonance.ring(pos, R.hum * interval * power);
     if (r.cracked) this.events.push({ type: 'cracked', part, pos, material: p.material });
     const direct = spec.scoop && economy.trait('meister_suppenkelle', 2) ? sim.sellLoose(r.substance, -1) : null;
     if (direct) this.book('kelle', direct.amount, direct.gain, pos);

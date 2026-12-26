@@ -28,6 +28,10 @@ const TEXT = {
   brandenburger_tor_size: ['62,5 m breit, 26 m hoch', '62.5 m wide, 26 m tall'],
   leuchtturm: ['Leuchtturm von Alexandria', 'Lighthouse of Alexandria'],
   leuchtturm_brief: ['Schlag die Kerbe auf der Wasserseite, von der Mitte aus. Dorthin fällt er.', 'Cut the notch on the water side, from the middle out. That is where it falls.'],
+  kristallpalast: ['Kristallpalast', 'Crystal Palace'],
+  kristallpalast_brief: ['Glas singt, wenn man es trifft. Wird es laut, springt eine Scheibe und nimmt die nächste mit.', 'Glass sings when you hit it. Once it is loud, one pane bursts and takes the next along.'],
+  kristallpalast_size: ['Querschiff, 124 m lang, 33 m hoch', 'Transept, 124 m long, 33 m tall'],
+  doneSubPalace: ['Wer im Glashaus sitzt, hätte nicht löffeln sollen.', 'People in glass houses should not use teaspoons.'],
   leuchtturm_size: ['30 m breit, 106 m hoch', '30 m wide, 106 m tall'],
   limitedBy: ['Bremst', 'Held back by'],
   limitHand: ['Schlag', 'strikes'],
@@ -40,8 +44,9 @@ const TEXT = {
   shop: ['Werkbank', 'Workbench'],
   shopHint: ['Das reicht für die Werkbank', 'Enough for the workbench'],
   shopHelp: ['Halten kauft mehrere Stufen · E oder Tab schließt', 'Hold to buy several levels · E or Tab closes'],
-  rowTools: ['Werkzeug', 'Tools'], rowHand: ['Schlag', 'Strikes'], rowTransport: ['Transport', 'Transport'], rowSite: ['Baustelle', 'Site'], rowBlast: ['Sprengen', 'Blasting'], rowGear: ['Räumgerät', 'Clearing'], rowCab: ['Am Steuer', 'At the wheel'],
-  sheetPlan: ['Ausbau', 'Upgrades'], sheetTactics: ['Taktiken', 'Tactics'],
+  rowTools: ['Werkzeug', 'Tools'], rowHand: ['Schlag', 'Strikes'], rowTransport: ['Transport', 'Transport'], rowSite: ['Baustelle', 'Site'], rowBlast: ['Sprengen', 'Blasting'], rowGear: ['Räumgerät', 'Clearing'], rowCab: ['Am Steuer', 'At the wheel'], rowYard: ['Großbaustelle', 'Heavy plant'], rowQuake: ['Erschütterung', 'Shockwaves'],
+  billion: ['Mrd.', 'bn'], trillion: ['Bio.', 'tn'],
+  sheetPlan: ['Ausbau', 'Upgrades'], sheetYard: ['Baustelle', 'Site'], sheetTactics: ['Taktiken', 'Tactics'],
   tacticsHelp: ['Meister ein Werkzeug. Zwei Meister zusammen öffnen die Synergie darunter.', 'Master a tool. Two masteries together open the synergy below.'],
   dauerfeuer: ['Dauerfeuer', 'Non-stop'], wucht: ['Wucht', 'Brute force'], sprengen: ['Sprengen', 'Blasting'], automatik: ['Automatik', 'Automation'], feinarbeit: ['Feinarbeit', 'Fine work'], steuer: ['Am Steuer', 'At the wheel'],
   synergies: ['Synergien', 'Synergies'], bothPlus: ['+15 % auf beides', '+15% to both'], allPlus: ['+15 % auf alles drei', '+15% to all three'],
@@ -96,11 +101,18 @@ const TEXT = {
   eingespielt: ['Eingespielt', 'Well Rehearsed'], eingespielt_fx: ['Lehrlinge, Roboter und Bänder 15 % stärker', 'Apprentices, robots and belts 15% stronger'],
   fuehrerschein: ['Führerschein', 'Driving Licence'], fuehrerschein_fx: ['Radlader lädt und rammt 15 % mehr', 'Loader carries and rams 15% more'],
   lastkahn: ['Lastkahn', 'Barge'], lastkahn_fx: ['Lädt doppelt so viel Schutt, am schnellsten aus dem Wasser', 'Lifts twice as much rubble, fastest from the water'],
+  muldenkipper: ['Muldenkipper', 'Dump Truck'], muldenkipper_fx: ['Umkreist die Baustelle und lädt doppelt so viel', 'Circles the site and loads twice as much'],
+  hydraulik: ['Hydraulik', 'Hydraulics'], hydraulik_fx: ['Radlader und Muldenkipper 12 % stärker', 'Loader and dump trucks 12% stronger'],
+  grosse_schaufel: ['Große Schaufel', 'Big Bucket'], grosse_schaufel_fx: ['Alle Fahrzeuge laden 25 % mehr', 'All vehicles carry 25% more'],
+  abbruchroboter: ['Abbruchroboter', 'Demolition Robot'], abbruchroboter_fx: ['Jeder Lehrling schlägt viel härter zu', 'Every apprentice hits much harder'],
+  schwerer_aufprall: ['Schwerer Aufprall', 'Heavy Impact'], schwerer_aufprall_fx: ['Aufschläge beschädigen Stützen in der Nähe', 'Impacts damage nearby supports'],
+  resonanz: ['Resonanz', 'Resonance'], resonanz_fx: ['Springt eine Scheibe, schwingen die Nachbarn stärker', 'When a pane bursts, its neighbours ring louder'],
+  materialkunde: ['Materialkunde', 'Material Lore'], materialkunde_fx: ['+7 % auf alles, vom Schlag bis zum Transport', '+7% to everything, from strikes to transport'],
   werkstatt_niveau: ['Werkstatt-Niveau', 'Workshop Level'], werkstatt_niveau_fx: ['+3 % auf alles, ohne Ende', '+3% to everything, endless'],
 } as const satisfies Record<string, readonly [string, string]>;
 
 /** Funksprueche des Parkdirektors, einer je zehn Prozent */
-const RADIO: Record<'kassenhaus' | 'brandenburger_tor' | 'leuchtturm', readonly (readonly [string, string])[]> = {
+const RADIO: Record<'kassenhaus' | 'brandenburger_tor' | 'leuchtturm' | 'kristallpalast', readonly (readonly [string, string])[]> = {
   kassenhaus: [
     ['Direktor hier. Kratzt da jemand an meinem Kassenhaus?', 'Director here. Is someone scratching at my ticket office?'],
     ['Mit einem Teelöffel? Gut, dann bin ich ja beruhigt.', 'With a teaspoon? Well, that is a relief.'],
@@ -136,6 +148,18 @@ const RADIO: Record<'kassenhaus' | 'brandenburger_tor' | 'leuchtturm', readonly 
     ['Eine Fähre fragt, wo es hier nach Alexandria geht.', 'A ferry is asking for the way to Alexandria.'],
     ['Die Kähne liegen so tief im Wasser wie meine Laune.', 'The barges ride as low in the water as my mood.'],
     ['Weltwunder: sechs. Löffel: eins.', 'Wonders: six. Spoon: one.'],
+  ],
+  kristallpalast: [
+    ['Aufgebaut in zweiundzwanzig Wochen. Mal sehen, wie es rückwärts geht.', 'Built in twenty-two weeks. Let us see how it goes in reverse.'],
+    ['Dreihunderttausend Scheiben. Bitte einzeln zählen.', 'Three hundred thousand panes. Please count them one by one.'],
+    ['Hören Sie das? Das ist das Dach. Es summt. Ich nicht.', 'Hear that? That is the roof humming. I am not.'],
+    ['Queen Victoria lässt fragen, ob das zur Ausstellung gehört.', 'Queen Victoria asks whether this is part of the exhibition.'],
+    ['Halbzeit. Der Glaser hat sich ein zweites Haus gekauft.', 'Halfway. The glazier has bought a second house.'],
+    ['Die Ulmen bekommen jetzt endlich Regen.', 'The elms are finally getting some rain.'],
+    ['Eine Achse, zwei Achsen, viele Achsen. Wie Domino, nur teurer.', 'One bay, two bays, many bays. Like dominoes, only dearer.'],
+    ['Der Brunnen war aus vier Tonnen Glas. War.', 'The fountain was four tons of glass. Was.'],
+    ['Man sieht jetzt sehr gut hinein. Man sieht auch gut hindurch.', 'You can see in very well now. You can also see right through.'],
+    ['Alles in Scherben. Das bringt Glück, sagt man. Viel Glück.', 'All in shards. Brings luck, they say. Good luck.'],
   ],
 };
 

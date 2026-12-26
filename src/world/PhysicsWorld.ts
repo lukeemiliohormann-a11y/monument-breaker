@@ -22,6 +22,8 @@ export const WALLS = groups(PLAYER, GROUND | PART | VEHICLE);
 const SHOT = groups(PLAYER | PART, GROUND | PART | PIECE);
 
 export interface Piece { offset: Vec3; half: Vec3; substance: number; material: Material; part: number; round?: boolean;
+  /** Anteil des Quaders, der wirklich aus Material besteht */
+  fill?: number;
   /** Mitte des Brockens im heilen Bauteil, nur fuer die Anzeige */
   within?: Vec3 }
 
@@ -160,8 +162,8 @@ export class PhysicsWorld {
       // Lose Scheiben rechnen als flaechengleiche Quader, echte Zylinder kosten zu viel
       const slim = p.round && !cluster ? DISC : 1;
       const half = p.half.map((h, k) => Math.max(0.02, h * (k === 1 ? 1 : slim) - GAP / 2)) as unknown as Vec3;
-      mass += 8 * p.half[0] * p.half[1] * p.half[2] * DENSITY[p.material];
-      const desc = shape(half, cluster && p.round).setTranslation(...p.offset).setDensity(DENSITY[p.material])
+      mass += 8 * p.half[0] * p.half[1] * p.half[2] * DENSITY[p.material] * (p.fill ?? 1);
+      const desc = shape(half, cluster && p.round).setTranslation(...p.offset).setDensity(DENSITY[p.material] * (p.fill ?? 1))
         .setFriction(0.75).setRestitution(cluster ? 0 : 0.12)
         .setCollisionGroups(cluster ? groups(CLUSTER, GROUND | PART | PIECE) : groups(PIECE, GROUND | PART | PIECE | CLUSTER | PLAYER));
       if (cluster) desc.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS);
@@ -205,7 +207,7 @@ export class PhysicsWorld {
     const mass = parts.reduce((a, p) => a + p.mass, 0);
     const centre = parts.reduce<Vec3>((a, p) => add(a, scale(p.pos, p.mass / mass)), [0, 0, 0]);
     const pieces = parts.map((p) => ({
-      offset: sub(p.pos, centre), half: p.halfExtents, substance: substanceOf(p.id), material: p.material, part: p.id, round: p.round,
+      offset: sub(p.pos, centre), half: p.halfExtents, substance: substanceOf(p.id), material: p.material, part: p.id, round: p.round, fill: p.fill,
     }));
     const { sag } = event;
     const rot = sag ? axisAngle(sag.axis, sag.angle) : ([0, 0, 0, 1] as Quat);
@@ -213,21 +215,34 @@ export class PhysicsWorld {
     const spin = sag ? scale(sag.axis, sag.rate) : ([0, 0, 0] as Vec3);
     const velocity = sag ? cross(spin, sub(pos, sag.pivot)) : ([0, 0, 0] as Vec3);
     if (parts.length === 1 && this.isFigure(parts[0].id)) { this.drop(pieces[0], pos, rot, velocity, spin, chain); return null; }
-    if (this.full()) { this.pulverise(pieces, pos, rot, chain, out); return null; }
+    if (this.full() && (parts.length === 1 || !this.makeRoom(out))) { this.pulverise(pieces, pos, rot, chain, out); return null; }
     const roof = parts.some((p) => p.unit !== null);
     // Einzelteile fallen gleich als Truemmer
     if (parts.length === 1) { this.scatter(pieces, pos, rot, velocity, spin, chain, 0.25, out); return null; }
     return this.spawn('cluster', pos, rot, pieces, velocity, spin, chain, roof);
   }
 
+  /** Ein ganzer Verband ist wichtiger als ein Splitter: Der kleinste lose Brocken wird dafuer gleich zum Haufen */
+  private makeRoom(out: PhysicsOutput) {
+    let least: Debris | null = null;
+    for (const d of this.debris) if (d.kind === 'piece' && !this.isFigure(d.pieces[0].part) && (!least || d.substance < least.substance)) least = d;
+    if (!least) return false;
+    const { pieces, to, chain } = least;
+    this.remove(least);
+    this.pulverise(pieces, to.pos, to.rot, chain, out);
+    return true;
+  }
+
   /** Zerlegt Bauteile in handliche Brocken. Was ueber dem Limit liegt, wird sofort Staub und Haufen. */
   scatter(pieces: Piece[], pos: Vec3, rot: Quat, velocity: Vec3, spin: Vec3, chain: number, burst: number, out: PhysicsOutput) {
     for (const piece of pieces) {
       this.aloft.delete(piece.part);
+      if (piece.material === 'glas') { this.pulverise([piece], pos, rot, chain, out); continue; }
       const n = piece.half.map((h) => Math.max(1, Math.round((2 * h) / P.fragmentSize)));
       // Saeulentrommeln brechen in runde Scheiben
       if (piece.round) n[0] = n[2] = 1;
-      const most = Math.max(P.fragmentsPerPart, Math.ceil(Math.max(...piece.half) / P.fragmentLength));
+      // Eisen verbiegt sich eher, als dass es zersplittert
+      const most = piece.material === 'eisen' ? P.ironFragments : Math.max(P.fragmentsPerPart, Math.ceil(Math.max(...piece.half) / P.fragmentLength));
       while (n[0] * n[1] * n[2] > most) n[n.indexOf(Math.max(...n))]--;
       const cuts = n.map((count, k) => {
         const at = [-piece.half[k]];
@@ -350,7 +365,7 @@ export class PhysicsWorld {
       }
       if (contact.ground > limit && d.struck === 0 && !this.falling(d)) {
         d.struck = dt;
-        out.events.push({ type: 'impact', pos: this.lowest(d), half: this.extent(d), mass: d.mass, speed: before, roof: d.roof, first: true });
+        out.events.push({ type: 'impact', pos: this.lowest(d), half: this.extent(d), mass: d.mass, speed: before, roof: d.roof, first: true, substance: d.substance });
         this.tear(d, out);
         if (this.shedLegs(d, out)) return;
       } else if (plough && !desk) {
@@ -381,7 +396,7 @@ export class PhysicsWorld {
   private shatter(d: Debris, speed: number, out: PhysicsOutput) {
     this.tear(d, out);
     const half = this.extent(d);
-    out.events.push({ type: 'impact', pos: this.lowest(d), half, mass: d.mass, speed: Math.max(speed, 2), roof: d.roof, first: false });
+    out.events.push({ type: 'impact', pos: this.lowest(d), half, mass: d.mass, speed: Math.max(speed, 2), roof: d.roof, first: false, substance: d.substance });
     const v = arr(d.body.linvel()), w = arr(d.body.angvel());
     this.remove(d);
     this.scatter(d.pieces, d.to.pos, d.to.rot, v, w, d.chain, 1.1, out);
@@ -459,6 +474,17 @@ export class PhysicsWorld {
   surfaceBelow(pos: Vec3) {
     const hit = this.world.castRay(new RAPIER.Ray(vec(add(pos, [0, 0.12, 0])), { x: 0, y: -1, z: 0 }), 60, true, undefined, SOLID);
     return hit ? pos[1] + 0.12 - hit.timeOfImpact : 0;
+  }
+  /** Auf duennen Stuetzen, Traegern und Scheiben bleibt nichts liegen: wohin der Schutt daneben faellt, sonst `null` */
+  slipOff(pos: Vec3): Vec3 | null {
+    const hit = this.world.castRay(new RAPIER.Ray(vec(add(pos, [0, 0.12, 0])), { x: 0, y: -1, z: 0 }), 0.5, true, undefined, SOLID);
+    const id = hit ? this.partOf.get(hit.collider.handle) : undefined, p = id === undefined ? null : this.parts[id];
+    if (!p || p.material === 'stein') return null;
+    const [w, , d] = p.halfExtents, axis = w < d ? 0 : 2, half = p.halfExtents[axis];
+    if (half > balance.physics.ledge) return null;
+    const side = pos[axis] < p.pos[axis] ? -1 : 1, to: [number, number, number] = [pos[0], pos[1], pos[2]];
+    to[axis] = p.pos[axis] + side * (half + 0.2);
+    return to;
   }
   /** Erstes stehendes Teil im Blick */
   aim(eye: Vec3, dir: Vec3, reach: number) {

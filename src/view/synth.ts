@@ -483,3 +483,42 @@ export const motor = (rate: number) => machine(rate, 6500, 2.4, [[64, 0.5], [128
 /** Diesel des Radladers: tiefer Takt mit Ventilklappern */
 export const diesel = (rate: number) => machine(rate, 6900, 2.5, [[34, 0.5], [68, 0.5], [102, 0.28], [204, 0.16], [408, 0.06]], 0.9, 0.09, 13.6);
 export const conveyor = (rate: number) => machine(rate, 6700, 3, [[50, 0.4], [100, 0.35], [300, 0.08]], 0.7, 0.16, 4);
+
+/** Gusseisen: harter Schlag, heller unreiner Klang, der kurz steht */
+export function ironHit(rate: number, variant: number): Wave {
+  const r = createRng(7100 + variant), w = make(rate, 0.9), pitch = 0.8 + variant * 0.07 + r() * 0.04;
+  burst(w, rate, r, 0, 0.003, 2000, 11000, 1);
+  burst(w, rate, r, 0, 0.018, 300, 2600, 0.7);
+  for (const [f, d, g] of [[318, 0.09, 0.8], [742, 0.16, 0.7], [1361, 0.2, 0.55], [2240, 0.15, 0.42], [3490, 0.09, 0.3], [5180, 0.05, 0.2]]) mode(w, rate, 0, f * pitch * (0.96 + r() * 0.08), d * (0.75 + r() * 0.5), g);
+  return finish(w, 0.85);
+}
+
+/** Klopfen an einer Scheibe, die noch haelt */
+export function glassHit(rate: number, variant: number): Wave {
+  const r = createRng(7300 + variant), w = make(rate, 0.7), pitch = 0.84 + variant * 0.06 + r() * 0.04;
+  burst(w, rate, r, 0, 0.002, 3000, 14000, 0.7);
+  for (const [f, d, g] of [[410, 0.05, 0.6], [1180, 0.12, 0.75], [2630, 0.16, 0.6], [4170, 0.12, 0.42], [6320, 0.07, 0.3]]) mode(w, rate, 0, f * pitch * (0.96 + r() * 0.08), d * (0.8 + r() * 0.5), g);
+  return finish(w, 0.75);
+}
+
+/** Eine Scheibe zerspringt: Knall, dann regnen die Scherben */
+export function shatter(rate: number, variant: number): Wave {
+  const r = createRng(7500 + variant), w = make(rate, 2.1);
+  burst(w, rate, r, 0, 0.012, 1500, 14000, 1.2);
+  burst(w, rate, r, 0.004, 0.09, 2500, 12000, 0.7);
+  for (let i = 0; i < 90; i++) {
+    const t = r() ** 2.2 * 1.8, g = Math.exp(-t * 2.4) * (0.12 + 0.5 * r() ** 2), f = 2100 + r() * 6400;
+    mode(w, rate, t, f, 0.012 + r() * 0.05, g);
+    mode(w, rate, t, f * (1.52 + r() * 0.2), 0.008 + r() * 0.03, g * 0.5);
+  }
+  return finish(w, 0.85);
+}
+
+/** Schwingendes Glas als Schleife: Alle Toene haben ganze Perioden, deshalb passt das Ende zum Anfang */
+export function glassHum(rate: number): Wave {
+  const seconds = 4, n = Math.ceil(rate * seconds), w = new Float32Array(n);
+  for (const [f, g, beat] of [[220.25, 0.4, 0.5], [441, 0.7, 0.75], [660.75, 0.35, 1.25], [1103.5, 0.25, 1.75], [1766, 0.12, 2.5]]) {
+    for (let i = 0; i < n; i++) { const t = i / n * seconds; w[i] += Math.sin(2 * Math.PI * f * t) * g * (0.72 + 0.28 * Math.sin(2 * Math.PI * beat * t)); }
+  }
+  return level(w, 0.7);
+}

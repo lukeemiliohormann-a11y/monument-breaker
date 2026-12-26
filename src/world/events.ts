@@ -10,11 +10,13 @@ export type WorldEvent =
   | { type: 'cracked'; part: number; pos: Vec3; material: Material }
   | { type: 'crack'; part: number; pos: Vec3 }
   | { type: 'break'; part: number; pos: Vec3; half: Vec3; material: Material }
+  /** Eine Scheibe zerspringt. Glas wird nie zum Koerper, sein Schutt faellt gleich als Haufen. */
+  | { type: 'shatter'; part: number; pos: Vec3; half: Vec3 }
   | { type: 'crush'; part: number; name: string; pos: Vec3; half: Vec3; material: Material }
   | { type: 'release'; body: number; pos: Vec3; mass: number; parts: number; roof: boolean; share: number; half: Vec3 }
   | { type: 'chain'; tier: number; share: number }
   /** first: erster Bodenkontakt eines noch ganzen Verbands */
-  | { type: 'impact'; pos: Vec3; half: Vec3; mass: number; speed: number; roof: boolean; first: boolean }
+  | { type: 'impact'; pos: Vec3; half: Vec3; mass: number; speed: number; roof: boolean; first: boolean; substance: number }
   | { type: 'land'; pos: Vec3; speed: number; size: number; material: Material; copper: boolean }
   | { type: 'settle'; pos: Vec3; size: number; copper: boolean }
   /** Die Quadriga reisst beim Aufschlag vom Gebaelk ab */
@@ -22,7 +24,7 @@ export type WorldEvent =
   | { type: 'pickup'; amount: number }
   | { type: 'full' }
   /** `by` sagt, wer verkauft hat; nur der Spieler steht selbst an der Rutsche */
-  | { type: 'sell'; amount: number; gain: number; by: 'spieler' | 'roboter' | 'schlauch' | 'band' | 'radlader' | 'kelle' | 'kahn'; pos: Vec3 }
+  | { type: 'sell'; amount: number; gain: number; by: 'spieler' | 'roboter' | 'schlauch' | 'band' | 'radlader' | 'kelle' | 'kahn' | 'kipper'; pos: Vec3 }
   /** Dynamit klebt, zuendet, die Panzerfaust feuert, etwas geht hoch */
   | { type: 'plant'; pos: Vec3 }
   | { type: 'ignite'; pos: Vec3; count: number }

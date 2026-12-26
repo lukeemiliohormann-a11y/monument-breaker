@@ -6,6 +6,7 @@ import { IDLE, Session, STEP } from './world/Session';
 /** `?probe=1` zeigt das Tor und `kassenhaus` das Kassenhaus wie im Spiel, `alt` und `alt-kassenhaus` das fruehere Aussehen ohne Aufnahmen, `grau` das Tor in Grau. Fehlt im Build. */
 export function preview(which: string | null): { session: Session; looks: Partial<Record<BuildingId, Look>> } {
   if (which === 'leuchtturm') return { session: lighthouse(), looks: {} };
+  if (which === 'kristallpalast') return { session: palace(), looks: {} };
   if (which?.endsWith('kassenhaus')) return { session: ticketHouse(), looks: which.startsWith('alt') ? { kassenhaus: MORNING } : {} };
   return { session: gate(), looks: which === 'grau' ? { brandenburger_tor: GREY } : which === 'alt' ? { brandenburger_tor: EVENING } : {} };
 }
@@ -24,6 +25,15 @@ function lighthouse() {
   economy.tools = Object.keys(balance.tools) as ToolId[];
   Object.assign(economy.levels, { statikblick: 1, fallrichtung: 1, lastkahn: 4 });
   return new Session('leuchtturm', 7, economy);
+}
+
+/** Ein frischer Kristallpalast mit allem Werkzeug, zwei Muldenkippern und schwingendem Glas */
+function palace() {
+  const economy = new Economy();
+  economy.building = 3;
+  economy.tools = Object.keys(balance.tools) as ToolId[];
+  Object.assign(economy.levels, { statikblick: 1, muldenkipper: 4, resonanz: 3, schwerer_aufprall: 3 });
+  return new Session('kristallpalast', 7, economy);
 }
 
 /** die zweite Saeule von links ist heil, die dritte rissig, die rechte zerbrochen. */

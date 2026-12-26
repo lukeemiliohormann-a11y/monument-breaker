@@ -4,7 +4,9 @@
     "brandenburger_tor": { "index": 1, "substance": 430000, "hardness": 1.5, "value": 3,
       "shares": { "saeulen": 0.4, "waende": 0.24, "gebaelk": 0.18, "torhaeuser": 0.18 } },
     "leuchtturm": { "index": 2, "substance": 150000000, "hardness": 2.5, "value": 9, "basin": true,
-      "shares": { "sockel": 0.16, "turm": 0.76, "rampe": 0.08 } }
+      "shares": { "sockel": 0.16, "turm": 0.76, "rampe": 0.08 } },
+    "kristallpalast": { "index": 3, "substance": 5800000000, "hardness": 4, "value": 20, "yard": true,
+      "shares": { "eisen": 0.42, "glas": 0.32, "holz": 0.25, "brunnen": 0.01 } }
   },
   "tools": {
     "teeloeffel": { "damage": 2, "price": 0, "building": 0, "interval": 0.36, "seekRadius": 0.45 },
@@ -59,7 +61,14 @@
     "sortieranlage": { "max": 8, "price": 1000000, "growth": 2, "building": 2, "parent": "schuttrutsche", "effect": 0.1 },
     "eingespielt": { "max": 8, "price": 190000, "growth": 2, "building": 2, "parent": "erster_lehrling", "effect": 1.15, "lifts": ["lehrling", "roboter", "band"] },
     "fuehrerschein": { "max": 8, "price": 470000, "growth": 2, "building": 2, "parent": "radlader", "effect": 1.15, "lifts": ["radlader"] },
-    "lastkahn": { "max": 8, "price": 250000, "growth": 2.4, "building": 2, "parent": null, "effect": 2 }
+    "lastkahn": { "max": 8, "price": 250000, "growth": 2.4, "building": 2, "parent": null, "effect": 2 },
+    "materialkunde": { "max": 6, "price": 1000000000, "growth": 2.1, "building": 3, "parent": "breiter_schlag", "effect": 1.07 },
+    "schwerer_aufprall": { "max": 6, "price": 650000000, "growth": 2.1, "building": 3, "parent": "fallrichtung", "effect": 0.2 },
+    "resonanz": { "max": 6, "price": 320000000, "growth": 2.1, "building": 3, "parent": "kettenreaktion", "effect": 0.15 },
+    "abbruchroboter": { "max": 6, "price": 160000000, "growth": 2.1, "building": 3, "parent": "eingespielt", "effect": 10 },
+    "hydraulik": { "max": 8, "price": 260000000, "growth": 2.1, "building": 3, "parent": "muldenkipper", "effect": 1.12, "lifts": ["radlader", "kipper"] },
+    "grosse_schaufel": { "max": 6, "price": 840000000, "growth": 2.1, "building": 3, "parent": "hydraulik", "effect": 1.25, "lifts": ["radlader", "kipper", "roboter"] },
+    "muldenkipper": { "max": 8, "price": 110000000, "growth": 2.4, "building": 3, "parent": null, "effect": 2 }
   },
   "economy": {
     "transportBase": 4,
@@ -99,11 +108,14 @@
   },
   "belt": { "share": 0.2, "gap": 0.8, "length": 3.8, "reach": 3, "reachPerLevel": 1.4, "height": 0.34, "pause": 0.4, "hop": 9, "speed": 3.2, "climb": 1.6, "rise": 0.9 },
   "barge": { "share": 0.7, "rate": 160, "most": 3, "every": 3, "speed": 2.4, "turn": 0.5, "reach": 30, "bulk": 5000, "winch": 0.2, "near": 9, "apart": 14, "pause": 0.5, "grabs": 3, "hop": 11, "deck": 1.5, "margin": 5, "rise": 6 },
+  "truck": { "share": 1, "rate": 5000, "most": 3, "every": 3, "speed": 6, "turn": 1.2, "reach": 31, "bulk": 50000, "pause": 0.5, "grabs": 3, "bed": 2.2, "hop": 14, "rise": 7, "near": 12, "brake": 5 },
+  "resonance": { "hum": 0.13, "fade": 6, "radius": 20, "carry": 0.2, "carryPerLevel": 0.05, "touch": 1.5, "speed": 55, "blast": 0.5, "fall": 0.6, "audible": 0.15 },
+  "tremor": { "radius": 11 },
   "hose": { "share": 0.12, "pause": 0.07, "cone": 0.8, "speed": 14, "bulk": 1500, "bulkMost": 1.4 },
   "fuse": { "delay": 0.25, "ripple": 0.09 },
   "rocket": { "speed": 44, "drop": 1.5, "life": 2.5 },
   "collapse": {
-    "chainRadius": 1.6,
+    "grandShare": 0.04, "chainRadius": 1.6,
     "windowSeconds": 10,
     "tiers": [
       { "share": 0.01, "bonus": 1.2 },
@@ -136,7 +148,7 @@
     "crushMassRatio": 0.35,
     "crushSlowdown": 0.94,
     "maxPieceSpeed": 9,
-    "density": { "stein": 2.2, "holz": 0.6 },
+    "density": { "stein": 2.2, "holz": 0.6, "eisen": 7.2, "glas": 2.5 },
     "clusterRestSpeed": 0.4,
     "clusterRestSeconds": 0.35,
     "maxAge": 8,
@@ -151,7 +163,7 @@
     "settleSpeed": 0.08,
     "settleSeconds": 0.8,
     "fragmentSize": 0.75,
-    "fragmentsPerPart": 6,
+    "fragmentsPerPart": 6, "ironFragments": 2, "ledge": 0.35, "slips": 6,
     "fragmentLength": 1.6,
     "figureSpeed": 16,
     "figureRestSeconds": 5,

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Vec3 } from '../sim/part';
 import type { Site } from '../world/site';
 import type { Session } from '../world/Session';
 import { bargeBoom, bargeGrab, bargeHull, HOIST } from './bargeShapes';
+import { swing } from './crane';
 import { kitMaterial } from './kit';
 import type { Look } from './looks';
 
@@ -22,7 +22,6 @@ export class Harbor {
   private asked = 0;
   private stood = -Infinity;
   private tilt: ReturnType<Session['sim']['graph']['lean']> = null;
-  private v = new THREE.Vector3();
 
   constructor(site: Site, look: Look, most: number) {
     const { edge } = site.basin!, sea = this.keep(new THREE.PlaneGeometry(2 * SEA, SEA + edge));
@@ -83,7 +82,7 @@ export class Harbor {
       const off = Math.atan2(Math.sin(b.yaw - b.yawFrom), Math.cos(b.yaw - b.yawFrom)), yaw = b.yawFrom + off * alpha;
       ship.position.set(b.from[0] + (b.pos[0] - b.from[0]) * alpha, WATER + 0.04 * Math.sin(time * 0.9 + i * 2), b.from[2] + (b.pos[2] - b.from[2]) * alpha);
       ship.rotation.set(0.008 * Math.sin(time * 0.7 + i), yaw, 0.012 * Math.sin(time * 0.8 + i * 3), 'YXZ');
-      this.reach(ship, b.grab, time + i * 1.7);
+      swing(ship, ship.children[1], ship.children[2], HOIST, b.grab, time + i * 1.7);
     });
     if (time < this.asked && this.asked - time < 1) return;
     this.asked = time + 0.25;
@@ -100,21 +99,6 @@ export class Harbor {
 
   /** Fusspunkt und Fallrichtung, wenn gerade der Turm selbst abgerissen ist und nicht bloss die Rampe: Eben stand er noch und hing schon ueber */
   falls(time: number) { return this.tilt && this.tilt.pull > 0.5 && time - this.stood < 1 ? this.tilt : null; }
-
-  /** Der Ausleger schwenkt zum letzten Haufen, der Greifer pendelt zwischen Wasser und Deck */
-  private reach(ship: THREE.Group, grab: Vec3 | null, time: number) {
-    const [, arm, claw] = ship.children, cycle = grab ? (time * 0.35) % 1 : 0, side = grab ? 0.5 - 0.5 * Math.cos(cycle * Math.PI * 2) : 0;
-    let turn = Math.PI;
-    if (grab) {
-      ship.updateMatrixWorld();
-      ship.worldToLocal(this.v.set(...grab));
-      turn = Math.atan2(this.v.x - HOIST[0], this.v.z - HOIST[2]);
-    }
-    const at = Math.PI + Math.atan2(Math.sin(turn - Math.PI), Math.cos(turn - Math.PI)) * side;
-    arm.rotation.y = at;
-    claw.position.set(HOIST[0] + Math.sin(at) * HOIST[3], 3.2 - 2.6 * side ** 4, HOIST[2] + Math.cos(at) * HOIST[3]);
-    claw.rotation.y = at;
-  }
 
   dispose() { for (const t of this.trash) t.dispose(); }
 }

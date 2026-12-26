@@ -12,8 +12,19 @@
 | Leuchtturm von Alexandria | Breiten | Quadrat 30 m, Achteck 16,4 m, Rundbau 8,7 m | al-Balawi: 45, 24 und 12,73 Ba |
 | Leuchtturm von Alexandria | Figuren | Zeus Soter oben, vier Tritonen an den Ecken | alexandrinische Münzen |
 | Leuchtturm von Alexandria | Rampe | im Original 300 × 10 m auf 16 Bögen, im Spiel vier Bögen | odysseytraveller.com |
+| Kristallpalast | ganzer Bau 1851 | 1848 × 408 Fuß (563 × 124 m), Raster 24 Fuß | Berlyn & Fowler 1851 |
+| Kristallpalast | Querschiff, Bogen | 72 Fuß breit, Scheitel 108 Fuß (32,9 m) | Berlyn & Fowler, S. 34 |
+| Kristallpalast | Querschiff, Länge | 408 Fuß (124,4 m), 17 Felder | abgeleitet: ganze Breite des Baus, in der Quelle nicht wörtlich genannt |
+| Kristallpalast | Säulen | außen 8 Zoll dick, 19 und 17 Fuß hoch, dazwischen 3 Fuß hohe Träger | Berlyn & Fowler |
+| Kristallpalast | Bogenrippen | Memelholz, 18 × 8 Zoll, alle 24 Fuß | Berlyn & Fowler, S. 58 |
+| Kristallpalast | Giebel | Halbkreis mit Fächer aus Maßwerk | Berlyn & Fowler, S. 59 |
+| Kristallpalast | Seitenflügel (Kulisse) | Stufen 63, 43 und 23 Fuß hoch | Höhen Berlyn & Fowler, Breite der Stufen geschätzt |
+| Kristallpalast | Glasbrunnen von Osler | 27 Fuß (8,2 m), 4 Tonnen | Victorian Web, der Name Osler steht dort nicht |
+| Kristallpalast | Ulmen im Querschiff | drei Bäume, rund 18 m | dass sie dort standen, ist belegt. Zahl, Platz und Höhe im Spiel sind gewählt |
 | Eiffelturm (Silhouette) | Höhe | 330 m, etwa 800 m entfernt | Auftrag |
 
 Quellen zum Leuchtturm: [Wikipedia englisch](https://en.wikipedia.org/wiki/Lighthouse_of_Alexandria), [Wikipedia deutsch](https://de.wikipedia.org/wiki/Pharos_von_Alexandria), [Odyssey Traveller](https://www.odysseytraveller.com/articles/pharos-of-alexandria/), [Atlas Anatolia](https://atlasanatolia.com/stories/lighthouse-of-alexandria-archaeology). Nicht belegt sind Zahl und Größe der Fenster und die Höhe des Eingangs. Der 6 m hohe Sockel aus Pfeilern ist eine Spielregel: Daran setzt der Spieler die Kerbe.
+
+Quellen zum Kristallpalast: [Berlyn & Fowler, The Crystal Palace, 1851](https://gutenberg.org/cache/epub/44192/pg44192-images.html), [Victorian Web](https://victorianweb.org/victorian/history/1851/wenham.html). Im Spiel steht das Querschiff mit je einem Seitenschiff links und rechts frei, die Längsflügel sind schon abgetrennt. Die oft genannten 168 Fuß Höhe gehören vermutlich zum späteren Bau in Sydenham.
 
 Kassenhaus im Spiel: 4,8 × 3,6 m Stützenraster, Stützen 0,6 × 0,6 × 4 m, Dach ab 4 m, Schild bis 6 m.

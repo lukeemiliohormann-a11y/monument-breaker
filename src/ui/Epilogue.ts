@@ -5,7 +5,7 @@ import * as format from './format';
 
 const FILM = 10, CARD = 4;
 
-const DONE = { kassenhaus: 'doneSub', brandenburger_tor: 'doneSubGate', leuchtturm: 'doneSubTower' } as const satisfies Record<BuildingId, TextKey>;
+const DONE = { kassenhaus: 'doneSub', brandenburger_tor: 'doneSubGate', leuchtturm: 'doneSubTower', kristallpalast: 'doneSubPalace' } as const satisfies Record<BuildingId, TextKey>;
 
 /** Zeitraffer und Loeffelstein nach einem Bauwerk, dazu der Schleier beim Wechsel */
 export class Epilogue {

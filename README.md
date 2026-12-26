@@ -8,9 +8,9 @@ Ein Browserspiel in Ich-Sicht: Trage berühmte Bauwerke mit einem Teelöffel ab,
 
 ![Brandenburger Tor](docs/bilder/tor.jpg)
 
-| Kassenhaus | Leuchtturm von Alexandria (noch in Grau) |
-| --- | --- |
-| ![Kassenhaus](docs/bilder/kassenhaus.jpg) | ![Leuchtturm](docs/bilder/leuchtturm.jpg) |
+| Kassenhaus | Leuchtturm von Alexandria (noch in Grau) | Kristallpalast (noch in Grau) |
+| --- | --- | --- |
+| ![Kassenhaus](docs/bilder/kassenhaus.jpg) | ![Leuchtturm](docs/bilder/leuchtturm.jpg) | ![Kristallpalast](docs/bilder/kristallpalast.jpg) |
 
 ## Was du brauchst
 

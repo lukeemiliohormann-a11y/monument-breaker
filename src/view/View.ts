@@ -11,6 +11,7 @@ import { CameraRig } from './CameraRig';
 import { FEEL, type HandTool } from './feel';
 import { Flames } from './Flames';
 import { Harbor } from './Harbor';
+import { Haul } from './Haul';
 import { Gear } from './Gear';
 import { Hand } from './Hand';
 import { Labels } from './Labels';
@@ -35,6 +36,8 @@ export class View {
   private gear!: Gear;
   /** Nur am Leuchtturm */
   private harbor: Harbor | null = null;
+  /** Nur auf Baustellen mit Ringstrasse */
+  private haul: Haul | null = null;
   private flames!: Flames;
   private shade: Shade | null = null;
   private stood = -1;
@@ -95,7 +98,7 @@ export class View {
     this.clear();
     this.session = session;
     const look = this.lookOf(session.sim.building);
-    this.look = session.site.basin && !look.finished ? wide(look) : look;
+    this.look = (session.site.basin || session.site.wings) && !look.finished ? wide(look) : look;
     void this.prepare(session.sim.building);
     uploadPhotos(this.look, this.renderer);
     this.stage = new Stage(session.site, this.look, this.renderer);
@@ -107,12 +110,15 @@ export class View {
     this.labels = new Labels();
     this.gear = new Gear(this.look);
     this.harbor = session.site.basin ? new Harbor(session.site, this.look, balance.barge.most) : null;
+    this.haul = session.site.ring ? new Haul(this.look, balance.truck.most) : null;
     this.flames = new Flames(this.look);
     this.trails.clear();
     this.haze = 0;
     this.audio.place(this.look.finished ? this.look.place : null);
+    if (session.resonance.panes.length) this.audio.hall();
     this.stage.scene.add(this.blocks.group, this.particles.group, this.labels.group, this.gear.group, this.flames.mesh, this.flames.light);
     if (this.harbor) this.stage.scene.add(this.harbor.group);
+    if (this.haul) this.stage.scene.add(this.haul.group);
     if (this.look.finished) {
       const solid = new Set<THREE.Material>();
       this.stage.scene.traverse((o) => { const { material } = o as THREE.Mesh; if (material instanceof THREE.MeshStandardMaterial) solid.add(material); });
@@ -144,6 +150,7 @@ export class View {
     const { scene } = this.stage, culled: THREE.Object3D[] = [];
     this.gear.warm(true);
     this.harbor?.warm(true);
+    this.haul?.warm(true);
     this.flames.mesh.geometry.instanceCount = 1;
     this.flames.light.visible = true;
     this.renderer.compile(scene, this.rig.camera);
@@ -153,10 +160,11 @@ export class View {
     this.renderer.render(scene, this.rig.camera);
     this.gear.warm(false);
     this.harbor?.warm(false);
+    this.haul?.warm(false);
     this.hand.warm(this.renderer);
     for (const o of culled) o.frustumCulled = true;
   }
-  private clear() { this.blocks?.dispose(); this.particles?.dispose(); this.labels?.dispose(); this.gear?.dispose(); this.harbor?.dispose(); this.flames?.dispose(); this.stage?.dispose(); this.shade?.dispose(); this.shade = null; }
+  private clear() { this.blocks?.dispose(); this.particles?.dispose(); this.labels?.dispose(); this.gear?.dispose(); this.harbor?.dispose(); this.haul?.dispose(); this.flames?.dispose(); this.stage?.dispose(); this.shade?.dispose(); this.shade = null; }
 
   /** Faktor fuer die Spielzeit in diesem Bild */
   get timeScale() { return this.options.slowmo ? this.scale : 1; }
@@ -170,7 +178,7 @@ export class View {
 
   handle(events: WorldEvent[]) {
     const { audio, particles, rig } = this;
-    let roof: Vec3 | null = null, span = this.session.site.span, tier = 0;
+    let roof: Vec3 | null = null, last: Vec3 | null = null, span = this.session.site.span, tier = 0;
     /** Ein Haeuschen staubt nicht wie ein Tor */
     const small = this.look.finished && span < 5;
     for (const e of events) {
@@ -204,10 +212,17 @@ export class View {
           break;
         case 'break': case 'crush': {
           const size = Math.max(...e.half), wood = e.material === 'holz';
-          audio.burst(e.pos, wood);
+          audio.burst(e.pos, e.material);
           particles.chips(e.pos, [0, 0.5, 0], 12, 2.6, 0.065, wood ? TONE.moebel : 0.68, 0, undefined, wood);
           particles.puff(e.pos, 6, size * 0.8, 0.75, 1.7, 0.55);
           rig.shake(0.2);
+          break;
+        }
+        case 'shatter': {
+          const size = Math.max(...e.half);
+          audio.shatter(e.pos);
+          for (let i = 0; i < 4; i++) particles.chips(e.half.map((h, k) => e.pos[k] + h * (Math.random() * 1.6 - 0.8)) as unknown as Vec3, [0, 0.2, 0], 7, 2.4, 0.06, 1.15);
+          particles.puff(e.pos, 2, size * 0.5, 0.5, 1.1, 0.3);
           break;
         }
         case 'neighbour':
@@ -223,6 +238,7 @@ export class View {
         case 'release':
           if (e.roof) {
             if (e.share >= balance.collapse.tiers[1].share) { roof = e.pos; span = e.half[0]; audio.heave(e.pos); }
+            last = e.pos;
             audio.hush(0.5);
           }
           break;
@@ -233,6 +249,14 @@ export class View {
             audio.boom(e.pos, 0.6);
             particles.wall(at, [1.6, 1.6], small ? 0.2 : 0.3);
             particles.chips([at[0], 0.4, at[2]], [0, 1, 0], 20, 4, 0.1, 0.65);
+            rig.shake(0.5);
+            break;
+          }
+          if (e.substance < balance.collapse.grandShare * this.session.sim.def.substance) {
+            // Ein Joch von vielen: Sonst staende das Spiel beim Dominosturz nur noch in Zeitlupe
+            audio.boom(e.pos, 0.85);
+            particles.wall(at, [Math.min(6, Math.max(1.5, e.half[0])), Math.min(6, Math.max(1.5, e.half[2]))], 0.4);
+            particles.chips([at[0], 0.4, at[2]], [0, 1, 0], 24, 4.4, 0.09, 0.7);
             rig.shake(0.5);
             break;
           }
@@ -315,8 +339,8 @@ export class View {
     if (tier === 1) this.slowdown(0.4, 0.18);
     if (tier === 2) { this.slowdown(0.3, 0.4); rig.shake(0.5); }
     if ((tier === 3 || roof) && !rig.filming) {
-      const height = roof?.[1] ?? (span > 5 ? 14 : 4.8);
-      rig.startFilm([roof ? roof[0] : 0, height, 0], this.session.site.chutes[0], span);
+      const height = roof?.[1] ?? (span > 5 ? 14 : 4.8), z = this.session.site.wings ? (last?.[2] ?? 0) : 0;
+      rig.startFilm([roof ? roof[0] : 0, height, z], this.session.site.chutes[0], span, !!this.session.site.wings);
       this.filmTimeout = 2.5;
     }
     if (roof) { this.filmTimeout = 8.5; this.slowdown(0.7, 6); }
@@ -367,13 +391,21 @@ export class View {
     audio.drive('vacuum', session.sucking ? 0.34 : 0);
     audio.drive('motor', Math.min(0.3, session.fleet.list.reduce((a, r) => a + (r.task === 'hin' || r.task === 'zurueck' ? 0.3 : 0.1) * reach(r.pos[0], r.pos[2]), 0)));
     const { loader } = session;
+    // Muldenkipper sind gross und weiter zu hoeren als ein Roboter. Der lauteste gibt die Drehzahl vor.
+    let haul = 0, revs = 0.6;
+    for (const t of session.trucks) {
+      const run = Math.min(1, Math.hypot(t.pos[0] - t.from[0], t.pos[2] - t.from[2]) * 60 / balance.truck.speed), g = (0.07 + 0.13 * run) / (1 + (Math.hypot(t.pos[0] - eye.x, t.pos[2] - eye.z) / 12) ** 2);
+      if (g > haul) { haul = g; revs = 0.52 + 0.4 * run; }
+    }
     if (loader) {
       const run = Math.min(1, Math.abs(loader.speed) / balance.loader.speed), inside = session.driving;
-      audio.drive('diesel', inside ? 0.2 + 0.16 * run : 0, 0.72 + 0.6 * run + 0.25 * loader.lift);
+      audio.drive('diesel', inside ? 0.2 + 0.16 * run : haul, inside ? 0.72 + 0.6 * run + 0.25 * loader.lift : revs);
       if (inside && loader.speed < -0.6) audio.reverse(loader.spot(-1.6, 0, 1));
       if (run > 0.25 && Math.random() < dt * 14 * run) for (const s of [-0.68, 0.68]) particles.puff(loader.spot(-1.1, s, 0.1), 1, 0.12, 0.22, 1, 0.26 * run, [0, 0.25, 0]);
       if (inside && Math.random() < dt * (2 + 9 * run)) particles.puff(loader.spot(-1.45, 0.36, 1.92), 1, 0.02, 0.1, 0.8, 0.22, [0, 0.9, 0], 0.2);
-    } else audio.drive('diesel', 0);
+    } else audio.drive('diesel', haul, revs);
+    const ringing = session.resonance.loudest;
+    audio.drive('hum', ringing > balance.resonance.audible ? 0.16 * ringing : 0, 0.92 + 0.22 * ringing);
     audio.drive('belt', Math.min(0.2, session.belts().reduce((a, b) => a + 0.2 * reach(b.chute[0] + b.dir[0] * b.from, b.chute[2] + b.dir[1] * b.from), 0)));
   }
 
@@ -423,6 +455,7 @@ export class View {
     }
     this.gear.update(alpha, this.time, this.session);
     this.harbor?.update(alpha, this.time, this.session);
+    this.haul?.update(alpha, this.time, this.session);
     this.machines(game, alpha);
     this.flames.update(game, this.options.flashes);
     this.particles.update(game, eye);

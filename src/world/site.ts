@@ -1,7 +1,7 @@
 import type { BuildingId } from '../sim/Economy';
 import type { Vec3 } from '../sim/part';
 
-export interface Prop { kind: 'bank' | 'laterne' | 'baum' | 'kiosk' | 'zaun' | 'parktor'; pos: Vec3; half: Vec3 }
+export interface Prop { kind: 'bank' | 'laterne' | 'baum' | 'kiosk' | 'zaun' | 'parktor' | 'ulme'; pos: Vec3; half: Vec3 }
 
 export interface Site {
   spawn: Vec3;
@@ -26,10 +26,16 @@ export interface Site {
   yaw?: number;
   /** Flaches Hafenbecken: alles jenseits dieser Kante */
   basin?: { edge: number };
+  /** Halbe Breite und Tiefe des Rings, auf dem die Muldenkipper fahren */
+  ring?: { x: number; z: number };
+  /** Seitenfluegel als ferne Kulisse, links und rechts von `from` bis `to` */
+  wings?: { from: number; to: number };
 }
 
 const post = (x: number, z: number): Prop => ({ kind: 'laterne', pos: [x, 2, z], half: [0.09, 2, 0.09] });
 const tree = (x: number, z: number): Prop => ({ kind: 'baum', pos: [x, 1.6, z], half: [0.2, 1.6, 0.2] });
+/** Grosse Ulme. Fest ist nur der untere Stamm, damit kein Schutt unerreichbar oben liegen bleibt. */
+const elm = (x: number, z: number): Prop => ({ kind: 'ulme', pos: [x, 1.6, z], half: [0.45, 1.6, 0.45] });
 const bench = (x: number, z: number, long: 'x' | 'z'): Prop => ({ kind: 'bank', pos: [x, 0.25, z], half: long === 'x' ? [0.9, 0.25, 0.3] : [0.3, 0.25, 0.9] });
 /** Zaun rundum, auf der Seite `gateZ` mit dem Parktor in der Mitte */
 const fence = (x: number, z: number, gateZ: number): Prop[] => {
@@ -72,7 +78,18 @@ export const SITES: Record<BuildingId, Site> = {
     spawn: [-44, 0, 76], yaw: -0.8, crew: [-24, 0, 60], loader: { pos: [-30, 0, 68], yaw: Math.PI }, chuteHalf, half: [56, 84], plaza: [50, 74],
     chutes: [[-22, 0, 14], [22, 0, 14], [-24, 0, -20], [24, 0, -20], [0, 0, -46], [-24, 0, 50]],
     lapse: { eye: [-54, 30, 82], look: [0, 40, 20] },
-    span: 15, exit: null, basin: { edge: 17 },
+    span: 15, exit: { z: 84, next: 'kristallpalast', far: 200 }, basin: { edge: 17 },
     props: [post(-30, 72), post(-30, 52), post(30, 72), post(30, 52), bench(-36, 66, 'x'), bench(36, 66, 'x'), ...fence(56, 84, 84)],
+  },
+  // Das Querschiff liegt laengs, der Haupteingang vorn. Wo die Ulmen darin standen, sagen die Quellen nicht.
+  kristallpalast: {
+    spawn: [0, 0, 92], crew: [22, 0, 74], loader: { pos: [12, 0, 84], yaw: Math.PI }, chuteHalf, half: [52, 100], plaza: [40, 88],
+    chutes: [[8, 0, 68], [-8, 0, 68], [21.5, 0, 24], [-21.5, 0, 24], [21.5, 0, -24], [-21.5, 0, -24]],
+    lapse: { eye: [-46, 30, 96], look: [0, 14, 20] },
+    span: 18.3, exit: null, ring: { x: 27, z: 74 }, wings: { from: 58, to: 281 },
+    props: [
+      elm(-4.5, -33), elm(4.5, -45), elm(4, 36),
+      ...[-34, 34].flatMap((x) => [post(x, 84), post(x, 40), post(x, 0), post(x, -40)]), ...[-34, 34].flatMap((x) => [bench(x, 60, 'z'), bench(x, 20, 'z')]), ...fence(52, 100, -100),
+    ],
   },
 };

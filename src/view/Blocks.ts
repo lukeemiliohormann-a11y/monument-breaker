@@ -5,6 +5,7 @@ import type { StructuralPart } from '../sim/statics/StructuralGraph';
 import type { Piece as DebrisPiece } from '../world/PhysicsWorld';
 import type { Session } from '../world/Session';
 import { BlockMesh, columnGeometry, createBlockMaterial } from './blockMaterial';
+import { createGlass, glazing, lay, type Slat } from './panes';
 import { FIGURES, glyph, type Decor } from './decor';
 import type { Look } from './looks';
 import { SHAFT } from './ornament';
@@ -49,8 +50,10 @@ export interface Grit { color: THREE.Color; cut: 2 | 3 | 4; form: readonly [numb
 /** Was vom Kassenhaus uebrig bleibt: Ziegel, Putzplatten, Moertel und etwas Holz */
 export function debris({ colors }: Look): Record<Material, Grit[]> {
   const some = (n: number, hex: number, cut: Grit['cut'], form: Grit['form']) => Array.from({ length: n }, (_, i): Grit => ({ color: new THREE.Color(hex).multiplyScalar(0.78 + (0.44 * (i + 0.5)) / n), cut, form }));
+  const stein = some(3, colors.stone, 2, [0.8, 0.7, 0.75]);
   return {
-    stein: [...some(13, colors.brick, 3, [1.2, 0.8, 0.85]), ...some(4, colors.plaster, 2, [1.15, 0.34, 0.95]), ...some(3, colors.stone, 2, [0.8, 0.7, 0.75])],
+    eisen: stein, glas: stein,
+    stein: [...some(13, colors.brick, 3, [1.2, 0.8, 0.85]), ...some(4, colors.plaster, 2, [1.15, 0.34, 0.95]), ...stein],
     holz: some(3, colors.wood, 4, [2, 0.3, 0.42]),
   };
 }
@@ -67,6 +70,9 @@ export class Blocks {
   /** Saeulentrommeln, stehend und im Fall */
   private columns: BlockMesh;
   private rubble: BlockMesh;
+  /** Durchsichtige Scheiben, nur an Bauwerken mit Glas */
+  private glass: BlockMesh | null = null;
+  private glazed = new Map<number, ReturnType<typeof glazing>>();
   /** Feiner Schutt rund um jeden Haufen, nur mit Aufnahmen */
   /** Kubikmeter Schutt je Substanz. Spaetere Bauwerke stecken mehr Substanz in denselben Stein, ihr Schutt soll trotzdem so gross sein wie sie. */
   private bulk = BULK;
@@ -83,6 +89,7 @@ export class Blocks {
   private decor = new Map<number, Decor[]>();
   private cones = new Map<number, Cone>();
   private round = 0;
+  private clock = 0;
   private upright = 0;
   private relay = 0;
   /** Was die liegenden Haufen beim letzten Aufbau ausmachte, und wie viele Brocken dabei herauskamen */
@@ -106,14 +113,19 @@ export class Blocks {
   constructor(private session: Session, private look: Look) {
     const { parts } = session.sim.graph;
     const plain = this.keep(look.finished ? createSandstone(look) : createBlockMaterial()), drums = parts.filter((p) => p.round).length * 3;
-    const { def, graph } = session.sim, solid = graph.parts.reduce((a, { halfExtents: [x, y, z] }) => a + 8 * x * y * z, 0);
+    const { def, graph } = session.sim, solid = graph.parts.reduce((a, { halfExtents: [x, y, z], fill }) => a + 8 * x * y * z * (fill ?? 1), 0);
     this.bulk = BULK * Math.min(1, solid / def.substance / DENSE);
-    this.moving = new BlockMesh(720, plain);
+    const panes = parts.filter((p) => p.material === 'glas' && !p.round);
+    for (const p of panes) this.glazed.set(p.id, glazing(p));
+    const all = [...this.glazed.values()], count = (k: 'panes' | 'bars') => all.reduce((a, g) => a + g[k].length, 0), bars = count('bars');
+    if (panes.length) this.glass = new BlockMesh(count('panes'), this.keep(createGlass()), false);
+    if (this.glass) { this.glass.mesh.renderOrder = 1; this.group.add(this.glass.mesh); }
+    this.moving = new BlockMesh(720 + bars, plain);
     const park = look.finished && look.place === 'park';
     if (park) { const { stein, holz } = debris(look); this.mix = [...stein, ...holz.slice(1)]; }
     this.rubble = new BlockMesh(look.photo ? 7000 : look.finished ? 4000 : 1500, park ? this.keep(createSandstone(look, 'schutt')) : plain, true, look.photo ? boulder() : look.finished ? rock() : undefined);
     if (look.photo) this.group.add((this.carpet = new Carpet(look)).mesh);
-    this.standing = new BlockMesh(parts.length + 120, plain);
+    this.standing = new BlockMesh(parts.length + 120 + bars, plain);
     if (look.finished) {
       this.scrap = new BlockMesh(420, this.keep(createSandstone(look, 'bronze')), true, rock());
       this.scrap.clippable();
@@ -166,7 +178,7 @@ export class Blocks {
     return c.setRGB(c.r / base.r, c.g / base.g, c.b / base.b);
   }
 
-  private tone(p: StructuralPart) { return this.look.tone[p.kind] * (0.95 + hash(p.id) * 0.1); }
+  private tone(p: StructuralPart) { return (p.material === 'eisen' ? 0.42 : p.material === 'glas' ? 0.93 : this.look.tone[p.kind]) * (0.95 + hash(p.id) * 0.1); }
 
   private block(target: BlockMesh, base: THREE.Matrix4, x: number, y: number, z: number, w: number, h: number, d: number,
     tone: number, wound: number, alarm: number, seed: number, tint = 0, cut = 0) {
@@ -186,17 +198,34 @@ export class Blocks {
       }
       return;
     }
+    const glazed = this.glazed.get(p.id);
+    if (glazed) {
+      // Schwingt die Scheibe, zittert sie aus ihrer Ebene heraus
+      const ring = this.session.resonance.of(p.id), k = ring > 0.05 ? Math.sin(this.clock * 90 + p.id) * 0.05 * Math.min(1, ring) : 0;
+      for (const s of glazed.panes) this.slat(this.glass!, s, x, y + k * 0.5, z + k, tone, wound, alarm, seed);
+      for (const s of glazed.bars) this.slat(target, s, x, y, z, 0.62, 0, 0, seed);
+      return;
+    }
+    if (p.bend) { this.slat(target, lay(p), x, y, z, tone, wound, alarm, seed); return; }
     if (figure) { for (const f of figure) this.block(target, this.base, x + f.x, y + f.y, z + f.z, f.w, f.h, f.d, tone, wound, alarm, seed, tint); return; }
     this.block(p.round ? this.columns : target, this.base, x, y, z, 2 * half[0], 2 * half[1], 2 * half[2], tone, wound, alarm, seed, tint);
   }
 
+  /** Ein schraeg liegendes Stueck */
+  private slat(target: BlockMesh, s: Slat, x: number, y: number, z: number, tone: number, wound: number, alarm: number, seed: number) {
+    this.local.makeRotationZ(s.turn).scale(this.s.set(s.w, s.h, s.d)).setPosition(x + s.x, y + s.y, z + s.z);
+    target.push(this.m.multiplyMatrices(this.base, this.local), tone, wound, alarm, seed);
+  }
+
   update(alpha: number, time: number) {
+    this.clock = time;
     const { sim, physics, heaps } = this.session;
     const { graph } = sim;
     const insight = sim.economy.levels.statikblick;
     this.stirred = physics.debris.length > 0 || this.session.crew.list.length > 0 || heaps.list.some((h) => !h.resting);
     this.standing.begin();
     this.columns.begin();
+    this.glass?.begin();
     for (const m of this.shapes.values()) m.begin();
     this.upright = 0;
     this.relay = RELAY;
@@ -247,6 +276,7 @@ export class Blocks {
     this.people(alpha);
     this.moving.end();
     this.columns.end();
+    this.glass?.end();
     for (const m of this.shapes.values()) m.end();
 
     if (this.lies(alpha) && !this.restless) {

@@ -24,7 +24,7 @@ test('erster Kauf ueber echte Eingaben, Neuladen und Sicherungskopie', async ({ 
   await page.keyboard.press('KeyE');
   await expect(page.locator('.bench')).toHaveClass(/open/);
   await page.waitForTimeout(450);
-  await expect(page.locator('.bench .card')).toHaveCount(51);
+  await expect(page.locator('.bench .card')).toHaveCount(58);
   await page.locator('[data-item=fester_griff]').click();
   const bought = await state(page);
   expect(bought.levels.fester_griff).toBe(1);

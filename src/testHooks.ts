@@ -40,7 +40,7 @@ export function attachTestHooks({ session, shots, playing, view, controls, advan
       building: sim.building, stones: sim.economy.stones, finished: session().finished, shots: shots(), playing: playing(), options: { ...view.options },
       levels: { ...sim.economy.levels }, tools: [...sim.economy.tools], tool: sim.economy.tool, charge, standing: names().length,
       time: sim.time, money: sim.money, ledger: { ...sim.ledger }, total: sim.ledger.total(), pos: player.pos, bodies: physics.dynamicCount(),
-      heaps: heaps.list.length, charges: session().charges.length, rockets: session().rockets.length, robots: session().fleet.list.map((r) => ({ task: r.task, load: r.load, pos: r.pos })), belts: session().belts().length, target, driving: session().driving, loader: session().loader && { pos: session().loader!.pos, yaw: session().loader!.yaw, speed: session().loader!.speed, load: session().loader!.load, lift: session().loader!.lift }, filming: view.filming, timeScale: view.timeScale, active: controls.active,
+      heaps: heaps.list.length, charges: session().charges.length, rockets: session().rockets.length, robots: session().fleet.list.map((r) => ({ task: r.task, load: r.load, pos: r.pos })), belts: session().belts().length, trucks: session().trucks.length, gate: session().site.props.find((p) => p.kind === 'parktor')!.pos, target, driving: session().driving, loader: session().loader && { pos: session().loader!.pos, yaw: session().loader!.yaw, speed: session().loader!.speed, load: session().loader!.load, lift: session().loader!.lift }, filming: view.filming, timeScale: view.timeScale, active: controls.active,
       yaw: controls.yaw, pitch: controls.pitch, shown: { ...view.shown }, ...view.stats(), ...timing(),
       };
     },

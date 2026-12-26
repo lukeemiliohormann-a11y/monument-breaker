@@ -8,18 +8,19 @@ import type { PhysicsWorld } from './PhysicsWorld';
 
 const P = balance.physics;
 const B = balance.player;
+const CRANE = { kahn: balance.barge, kipper: balance.truck };
 
-export interface Heap { readonly id: number; pos: Vec3; from: Vec3; amount: number; readonly chain: number; vy: number; resting: boolean; age: number;
+export interface Heap { readonly id: number; pos: Vec3; from: Vec3; amount: number; readonly chain: number; vy: number; resting: boolean; /** Wie oft er schon von einem schmalen Bauteil gerutscht ist */ slips: number; age: number;
   /** Anteil Kupfer von der Quadriga, nur fuer die Anzeige. Der Spielstand kennt ihn nicht. */
   copper: number;
   /** Wie tief es noch faellt, nur fuer die Anzeige */
   drop: number }
 /** Wohin loser Schutt unterwegs ist: in den Rucksack, durch den Schlauch, aufs Band oder in der Schaufel eines Roboters */
-export type Way = 'rucksack' | 'schlauch' | 'band' | 'schaufel' | 'kahn';
+export type Way = 'rucksack' | 'schlauch' | 'band' | 'schaufel' | 'kahn' | 'kipper';
 export interface Chunk { readonly id: number; amount: number; chain: number; copper: number; start: Vec3; pos: Vec3; from: Vec3; t: number; duration: number; readonly way: Way;
   /** Erst ein Satz aufs Band, dann faehrt es mit zur Rutsche. Alles andere folgt dem Spieler oder dem Roboter. */
   readonly ride: { on: Vec3; to: Vec3; seconds: number } | null }
-type Sold = (amount: number, gain: number, by: 'schlauch' | 'band' | 'kahn', at: Vec3) => void;
+type Sold = (amount: number, gain: number, by: 'schlauch' | 'band' | 'kahn' | 'kipper', at: Vec3) => void;
 
 /** Liegender Schutt. Haufen sind keine Physikkoerper, sie sacken nur auf die naechste Flaeche. */
 export class Heaps {
@@ -45,7 +46,7 @@ export class Heaps {
       // Faellt er weit weg von allem anderen, ruecken dafuer woanders zwei Haufen zusammen
       if (near && (distance(near.pos, pos) < P.heapApart || !this.crowd(amount))) { this.blend(near, amount, copper); return; }
     }
-    this.list.push({ id: this.nextId++, pos, from: pos, amount, chain, vy: 0, resting: false, age: 0, copper, drop: 0 });
+    this.list.push({ id: this.nextId++, pos, from: pos, amount, chain, vy: 0, resting: false, age: 0, copper, drop: 0, slips: 0 });
   }
 
   private nearest(pos: Vec3, chain: number, not: Heap | null = null) {
@@ -129,8 +130,8 @@ export class Heaps {
     belt.due = 0;
   }
 
-  /** Der Greifer eines Lastkahns nimmt einen Teil des Haufens an Bord, dort wird er verkauft */
-  hoist(h: Heap, amount: number, deck: Vec3) { this.send(h, amount, 'kahn', Math.max(0.5, distance(h.pos, deck) / balance.barge.hop), { on: deck, to: deck, seconds: 0 }); }
+  /** Der Greifer eines Lastkahns oder Muldenkippers nimmt einen Teil des Haufens an Bord, dort wird er verkauft */
+  hoist(h: Heap, amount: number, deck: Vec3, way: keyof typeof CRANE = 'kahn') { this.send(h, amount, way, Math.max(0.5, distance(h.pos, deck) / CRANE[way].hop), { on: deck, to: deck, seconds: 0 }); }
 
   /** Laedt einen Teil des Haufens in eine Schaufel. Die Menge zaehlt weiter als Haufen. */
   carry(h: Heap, amount: number, cargo: Chunk[], at: Vec3) {
@@ -154,7 +155,12 @@ export class Heaps {
       const floor = this.physics.surfaceBelow(h.pos);
       h.vy -= P.gravity * dt;
       let y = h.pos[1] + h.vy * dt;
-      if (y <= floor + 0.01) { y = floor; h.vy = 0; h.resting = true; }
+      if (y <= floor + 0.01) {
+        y = floor;
+        const beside = floor > 1 && h.slips < P.slips ? this.physics.slipOff([h.pos[0], floor, h.pos[2]]) : null;
+        if (beside) { h.pos = [beside[0], floor, beside[2]]; h.slips++; h.vy = -1; continue; }
+        h.vy = 0; h.resting = true;
+      }
       h.pos = [h.pos[0], y, h.pos[2]];
       h.drop = y - floor;
       if (h.resting) this.merge(h);
@@ -208,7 +214,7 @@ export class Heaps {
       const k = Math.min(1, c.t / c.duration);
       const target: Vec3 = c.ride?.on ?? sub(chest, [0, c.way === 'schlauch' ? 0 : 0.35, 0]);
       const line = add(c.start, scale(sub(target, c.start), k * k));
-      const arc = c.way === 'schlauch' ? 0 : c.way === 'kahn' ? Math.sin(k * Math.PI) * balance.barge.rise : Math.sin(k * Math.PI) * Math.min(0.7, length(sub(target, c.start)) * 0.25);
+      const arc = c.way === 'schlauch' ? 0 : c.way === 'kahn' || c.way === 'kipper' ? Math.sin(k * Math.PI) * CRANE[c.way].rise : Math.sin(k * Math.PI) * Math.min(0.7, length(sub(target, c.start)) * 0.25);
       c.pos = add(line, [0, arc, 0]);
       if (k < 1) continue;
       if (c.ride && c.t < c.duration + c.ride.seconds) {

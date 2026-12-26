@@ -9,6 +9,8 @@ export type PlazaBank = 'bronze' | 'groan' | 'birds' | 'city';
 export type ParkBank = 'leaves' | 'dawn' | 'timber' | 'planks';
 /** Sprengwaffen und Raeumgeraet */
 export type GearBank = 'blast' | 'launch' | 'stick' | 'beep' | 'drill' | 'vacuum' | 'motor' | 'belt' | 'diesel';
+/** Eisen und Glas des Kristallpalasts */
+export type HallBank = 'iron' | 'glass' | 'shatter' | 'hum';
 type List<T> = readonly (readonly [T, number, (rate: number, variant: number) => synth.Wave])[];
 
 /** Klingt ueberall, das Dringendste zuerst */
@@ -24,6 +26,7 @@ export const GEAR: List<GearBank> = [['stick', 3, synth.stick], ['beep', 1, synt
 export const PLAZA: List<PlazaBank> = [['city', 1, synth.city], ['birds', 1, synth.birds], ['groan', 2, synth.groan], ['bronze', 5, synth.bronze]];
 /** Klingt nur im Park ums Kassenhaus */
 export const PARK: List<ParkBank> = [['leaves', 1, synth.leaves], ['dawn', 1, synth.dawn], ['timber', 3, synth.timber], ['planks', 3, synth.planks]];
-export const SETS = { base: BASE, gear: GEAR, fall: FALL, platz: PLAZA, park: PARK };
+export const HALL: List<HallBank> = [['iron', 7, synth.ironHit], ['glass', 7, synth.glassHit], ['shatter', 6, synth.shatter], ['hum', 1, synth.glassHum]];
+export const SETS = { base: BASE, gear: GEAR, fall: FALL, platz: PLAZA, park: PARK, halle: HALL };
 export type BankSet = keyof typeof SETS;
-export interface Baked { name: BaseBank | GearBank | FallBank | PlazaBank | ParkBank; wave: synth.Wave }
+export interface Baked { name: BaseBank | GearBank | FallBank | PlazaBank | ParkBank | HallBank; wave: synth.Wave }

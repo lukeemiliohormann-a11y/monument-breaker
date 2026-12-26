@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BASE, FALL, GEAR, PARK, PLAZA, RATE } from '../../src/view/banks';
+import { BASE, FALL, GEAR, HALL, PARK, PLAZA, RATE } from '../../src/view/banks';
 import { leaves } from '../../src/view/synth';
 
 describe('Klangbaenke', () => {
-  it('haben mindestens sechs Varianten fuer Stein und Holz, die sich hoerbar unterscheiden', () => {
-    for (const name of ['stein', 'holz']) {
-      const [, count, make] = BASE.find(([n]) => n === name)!;
+  it('haben mindestens sechs Varianten fuer Stein, Holz, Eisen und Glas, die sich hoerbar unterscheiden', () => {
+    for (const name of ['stein', 'holz', 'iron', 'glass', 'shatter']) {
+      const [, count, make] = [...BASE, ...HALL].find(([n]) => n === name)!;
       expect(count).toBeGreaterThanOrEqual(6);
       const waves = Array.from({ length: count }, (_, i) => make(RATE, i));
       for (let a = 0; a < count; a++) for (let b = a + 1; b < count; b++) {
@@ -16,7 +16,7 @@ describe('Klangbaenke', () => {
     }
   });
   it('nennen jeden Klang nur einmal und liefern gueltige Wellen', () => {
-    const all = [...BASE, ...GEAR, ...FALL, ...PLAZA, ...PARK], names = all.map(([n]) => n);
+    const all = [...BASE, ...GEAR, ...FALL, ...PLAZA, ...PARK, ...HALL], names = all.map(([n]) => n);
     expect(new Set(names).size).toBe(names.length);
     for (const [name, , make] of all) {
       const wave = make(8000, 0);

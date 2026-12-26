@@ -45,6 +45,13 @@ const PATHS: Partial<Record<ItemId, string>> = {
   eingespielt: 'M10 14a5 5 0 1 0 .1 0M38 14a5 5 0 1 0 .1 0M24 6a5 5 0 1 0 .1 0M3 40c0-9 3-14 7-14s6 3 7 7M45 40c0-9-3-14-7-14s-6 3-7 7M15 40c0-14 4-20 9-20s9 6 9 20z',
   fuehrerschein: 'M4 10h40v28H4zM13 17a5 5 0 1 0 .1 0M7 34c0-9 12-9 12 0M25 18h14M25 25h14M25 32h8',
   lastkahn: 'M3 28h42l-6 13H10zM10 28l5-8 6 4 6-7 7 11M34 28V6l-14 6M20 12v6M1 45c4-3 8-3 12 0s8 3 12 0 8-3 12 0 7 2 10 0',
+  muldenkipper: 'M2 12h26l-4 20H6zM30 18h9l6 8v8H30zM34 22h4l3 5h-7zM10 34a5 5 0 1 0 .1 0M22 34a5 5 0 1 0 .1 0M38 34a5 5 0 1 0 .1 0',
+  hydraulik: 'M6 38l12-12M14 22l12 12M20 16l12 12-8 8-12-12zM30 18l12-12M38 4l6 6',
+  grosse_schaufel: 'M4 14h28l12 18c-6 8-28 10-36 2zM10 34l-2 8M20 38l-1 7M30 37l1 7M12 14V6h12v8',
+  abbruchroboter: 'M6 36h28v8H6zM12 36V24h14v12M22 24l6-14 12 4M40 14l-2 12M36 26h4l-2 8zM10 40h.1M20 40h.1M30 40h.1',
+  schwerer_aufprall: 'M14 4h20v14H14zM24 18v8M18 22l6 6 6-6M4 40h12l4-6 4 10 5-8 3 4h12M8 30l4 4M40 30l-4 4',
+  resonanz: 'M12 6h24v36H12zM18 6v36M30 6v36M12 24h24M6 14c-3 6-3 14 0 20M42 14c3 6 3 14 0 20M21 16l6 5-5 6 5 6',
+  materialkunde: 'M6 8h16v32H6zM26 8h16v32H26zM10 14h8M10 20h8M10 26h5M30 34l8-20M30 24l6-8M34 38l5-12',
   werkstatt_niveau: 'M4 20h40v6H4zM9 26v17M39 26v17M12 20v-7h9v7M30 20l5-12M27 20h10',
 };
 /** Meisterschaften zeigen ihr Werkzeug mit einem Stern darueber */

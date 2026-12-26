@@ -161,7 +161,8 @@ async function main(splash: Splash, settings: Settings) {
     // Neue Spielidee, ein Satz vom Direktor. Nach dem Neuladen nicht noch einmal.
     if (controls.active && !travelling && briefed !== session) {
       briefed = session;
-      if (session.site.basin && session.sim.time < 2) hud.radio(t('leuchtturm_brief'), 0);
+      const { building } = session.sim;
+      if ((building === 'leuchtturm' || building === 'kristallpalast') && session.sim.time < 2) hud.radio(t(`${building}_brief`), 0);
     }
     // Vor dem ersten Klick und in der Pause steht die Welt still
     if (!travelling && (controls.active || view.filming)) {

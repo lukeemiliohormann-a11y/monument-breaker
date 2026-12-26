@@ -29,13 +29,15 @@ export class CameraRig {
   punch(amount: number) { if (this.steady) return; this.kickV -= amount; this.roll += (Math.random() - 0.5) * amount * 0.05; }
 
   /** Blickt schraeg von der Seite des Spielers, abgewandt von `avoid` */
-  startFilm(focus: Vec3, avoid: Vec3, span: number) {
+  startFilm(focus: Vec3, avoid: Vec3, span: number, hall = false) {
     const dx = this.eye.x - focus[0], dz = this.eye.z - focus[2];
     const r = Math.max(11.5, 6 + span * 1.75), front = Math.atan2(dx, dz);
     const free = (a: number) => Math.hypot(focus[0] + Math.sin(a) * r * 0.6 - avoid[0], focus[2] + Math.cos(a) * r * 0.6 - avoid[2]);
     let a = free(front + 0.75) > free(front - 0.75) ? front + 0.75 : front - 0.75;
     // Vor breiten Bauten bleibt die Kamera auf der Laengsseite, sonst stuende sie im Nachbarhaus
     if (span > 5) { const side = Math.cos(front) >= 0 ? 0 : Math.PI; a = side + Math.sign(Math.sin(front - side) || 1) * 0.42; }
+    // Eine lange Halle steht quer dazu, dort liegt die Laengsseite links und rechts
+    if (hall) { const side = Math.sin(front) >= 0 ? 1 : -1; a = side * (Math.PI / 2 - (Math.cos(front) >= 0 ? 0.42 : -0.42)); }
     this.film = {
       from: this.clock, end: Infinity,
       pos: new THREE.Vector3(focus[0] + Math.sin(a) * r, 1.2 + focus[1] * 0.3, focus[2] + Math.cos(a) * r), look: new THREE.Vector3(focus[0], focus[1] * 0.48, focus[2]),

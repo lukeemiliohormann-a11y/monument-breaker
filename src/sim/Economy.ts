@@ -13,7 +13,7 @@ export const ITEM_IDS: ItemId[] = [...TOOL_IDS, ...NODE_IDS];
 export const BUILDING_IDS = Object.keys(balance.buildings) as BuildingId[];
 
 /** Was eine Meisterschaft oder Synergie hebt. `lager` sind Treffer auf tragende Teile. */
-export type Lift = ToolId | 'lehrling' | 'roboter' | 'band' | 'radlader' | 'lager';
+export type Lift = ToolId | 'lehrling' | 'roboter' | 'band' | 'radlader' | 'kipper' | 'lager';
 interface NodeDef { max: number | null; price: number; growth: number; building: number; parent: string | null; effect: number;
   /** Stufen, ab denen eine Eigenschaft dazukommt */
   traits?: number[]; lifts?: string[]; needs?: Record<string, number> }
@@ -94,7 +94,8 @@ export class Economy {
   private grip() { return 1 + N.fester_griff.effect * this.levels.fester_griff; }
   private tempo() { return N.schnelles_handgelenk.effect ** this.levels.schnelles_handgelenk; }
   private critMean() { return N.blick_fuer_risse.effect ** this.levels.blick_fuer_risse * N.volltreffer.effect ** this.levels.volltreffer; }
-  workshop() { return N.werkstatt_niveau.effect ** this.levels.werkstatt_niveau; }
+  /** Hebt alles, vom Schlag bis zum Transport */
+  workshop() { return N.werkstatt_niveau.effect ** this.levels.werkstatt_niveau * N.materialkunde.effect ** this.levels.materialkunde; }
 
   hitInterval(tool: ToolId = this.tool) { return balance.tools[tool].interval / this.tempo(); }
   hitDamage(tool: ToolId = this.tool) { return balance.tools[tool].damage * balance.tools[tool].interval * this.boost(tool) * this.grip() * this.workshop(); }
@@ -134,6 +135,9 @@ export class Economy {
   beltRate() { return N.foerderband.effect * this.levels.foerderband * this.boost('band') * this.gear(); }
   /** Lastkaehne laden, was im Hafenbecken liegt */
   bargeRate() { return this.levels.lastkahn ? balance.barge.rate * N.lastkahn.effect ** (this.levels.lastkahn - 1) * this.gear() : 0; }
+  /** Muldenkipper fahren am Rand der Baustelle und laden grosse Haufen mit dem Greifer */
+  truckRate() { return this.levels.muldenkipper ? balance.truck.rate * N.muldenkipper.effect ** (this.levels.muldenkipper - 1) * this.boost('kipper') * this.gear() : 0; }
+  trucks() { return Math.min(balance.truck.most, Math.ceil(this.levels.muldenkipper / balance.truck.every)); }
   barges() { return Math.min(balance.barge.most, Math.ceil(this.levels.lastkahn / balance.barge.every)); }
   /** Sortierter Schutt bringt mehr */
   proceeds() { return 1 + N.sortieranlage.effect * this.levels.sortieranlage; }
@@ -144,7 +148,8 @@ export class Economy {
   ramDamage() { return this.levels.radlader ? balance.loader.ram * N.radlader.effect ** (this.levels.radlader - 1) * this.boost('radlader') * this.workshop() * (this.trait('radlader', 1) ? balance.traits.radlader.ram : 1) : 0; }
 
   crew() { return this.levels.erster_lehrling; }
-  crewDamage() { return N.erster_lehrling.effect * this.boost('lehrling') * this.workshop(); }
+  /** Mit Abbruchrobotern schlaegt jeder Helfer haerter zu */
+  crewDamage() { return (N.erster_lehrling.effect + N.abbruchroboter.effect * this.levels.abbruchroboter) * this.boost('lehrling') * this.workshop(); }
 
   transport() {
     return balance.economy.transportBase * (1 + N.groesserer_rucksack.effect * this.levels.groesserer_rucksack)
@@ -161,11 +166,13 @@ export class Economy {
     const b = this.site();
     const best = Math.max(...this.tools.map((t) => ('blast' in balance.tools[t] ? 0 : balance.tools[t].damage * this.boost(t) * this.worth(masteryOf(t)))));
     const hand = (best + this.blasting()) * this.grip() * this.tempo() * this.critMean() * skill;
-    const crew = N.erster_lehrling.effect * this.levels.erster_lehrling * this.boost('lehrling') * this.worth('ausbildung');
-    const collapse = N.statikblick.effect * this.levels.statikblick + N.kettenreaktion.effect * this.levels.kettenreaktion + N.fallrichtung.effect * this.levels.fallrichtung;
+    const crew = (N.erster_lehrling.effect + N.abbruchroboter.effect * this.levels.abbruchroboter) * this.levels.erster_lehrling * this.boost('lehrling') * this.worth('ausbildung');
+    const collapse = N.statikblick.effect * this.levels.statikblick + N.kettenreaktion.effect * this.levels.kettenreaktion + N.fallrichtung.effect * this.levels.fallrichtung
+      + N.schwerer_aufprall.effect * this.levels.schwerer_aufprall + ('yard' in b ? N.resonanz.effect * this.levels.resonanz : 0);
     const power = ((hand + crew) * this.workshop() * (balance.economy.collapseBase + collapse)) / b.hardness;
     // `share` ist mit dem Bot gemessen: Baender und Roboter finden nicht immer Schutt, der Schlauch braucht beide Haende
-    const machines = ((this.robots() * this.robotLoad()) / balance.robot.cycle) * balance.robot.share + this.beltRate() * balance.belt.share + ('basin' in b ? this.bargeRate() * balance.barge.share : 0);
+    const machines = ((this.robots() * this.robotLoad()) / balance.robot.cycle) * balance.robot.share + this.beltRate() * balance.belt.share + ('basin' in b ? this.bargeRate() * balance.barge.share : 0)
+      + ('yard' in b ? this.truckRate() * balance.truck.share : 0);
     // Laufen oder fahren: Wer am Steuer sitzt, traegt nichts
     const driven = (this.loaderLoad() / balance.loader.cycle) * balance.loader.share;
     const transport = Math.max(this.transport() + this.suction() * balance.hose.share, driven) + machines;

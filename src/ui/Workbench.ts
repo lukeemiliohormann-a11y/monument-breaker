@@ -5,15 +5,21 @@ import balance from '../data/balance.json';
 import * as format from './format';
 import { icon } from './icons';
 
-/** Blatt Ausbau. Oben die acht Werkzeuge, darunter je zwei Zweige zu vier Feldern nebeneinander */
-const ROWS: [TextKey, readonly ItemId[]][] = [
+type Row = [TextKey, readonly ItemId[]];
+/** Blatt Ausbau: acht Felder je Zeile, darunter teilen sich zwei Zweige eine Zeile */
+const ROWS: Row[] = [
   ['rowTools', TOOL_IDS],
   ['rowHand', ['fester_griff', 'schnelles_handgelenk', 'blick_fuer_risse', 'volltreffer', 'breiter_schlag']],
+  ['rowQuake', ['schwerer_aufprall', 'resonanz', 'materialkunde']],
   ['rowTransport', ['groesserer_rucksack', 'schnelle_schuhe', 'truemmermagnet', 'schuttrutsche', 'sortieranlage']],
+  ['rowCab', ['radlader', 'fuehrerschein', 'lastkahn']],
   ['rowBlast', ['sprengkraft', 'sprengradius', 'schnellladen', 'munitionsgurt']],
   ['rowGear', ['raeumroboter', 'ladeflaeche', 'foerderband', 'saugkraft']],
+];
+/** Blatt Baustelle: Bauwerk, Mannschaft und schweres Geraet */
+const YARD: Row[] = [
   ['rowSite', ['statikblick', 'kettenreaktion', 'fallrichtung', 'erster_lehrling', 'eingespielt', 'werkstatt_niveau']],
-  ['rowCab', ['radlader', 'fuehrerschein', 'lastkahn']],
+  ['rowYard', ['muldenkipper', 'hydraulik', 'grosse_schaufel', 'abbruchroboter']],
 ];
 /** Blatt Taktiken: oben die Meisterschaften, nach Taktik gruppiert */
 const SCHOOLS: [TextKey, readonly NodeId[]][] = [
@@ -23,10 +29,12 @@ const SCHOOLS: [TextKey, readonly NodeId[]][] = [
 const MASTERS = SCHOOLS.flatMap(([, ids]) => ids);
 /** Darunter die Synergien, so gereiht, dass sich keine Linie kreuzt */
 const BONDS: readonly NodeId[] = ['druckluft', 'schmiedefeuer', 'sollbruch', 'sprengmeister', 'zielfernrohr', 'nachtschicht', 'loeffelgarde', 'schaufelkunde'];
-const SHEETS = { plan: ROWS.flatMap(([, ids]) => ids), tactics: [...MASTERS, ...BONDS] } as const;
+const SHEETS = { plan: ROWS.flatMap(([, ids]) => ids), yard: YARD.flatMap(([, ids]) => ids), tactics: [...MASTERS, ...BONDS] } as const;
 type SheetId = keyof typeof SHEETS;
+/** In dieser Reihenfolge blaettert Q weiter */
+const TABS: Record<SheetId, TextKey> = { plan: 'sheetPlan', yard: 'sheetYard', tactics: 'sheetTactics' };
 /** Alles, was an der Werkbank zu haben ist */
-export const ORDER: readonly ItemId[] = [...SHEETS.plan, ...SHEETS.tactics];
+export const ORDER: readonly ItemId[] = [...SHEETS.plan, ...SHEETS.yard, ...SHEETS.tactics];
 const COLUMNS = 8;
 const TALLY = 10;
 const HOLD_FIRST = 380, HOLD_NEXT = 95;
@@ -58,10 +66,14 @@ export class Workbench {
         <feDisplacementMap in="SourceGraphic" in2="n" scale="2.2"/></filter></svg>
       <div class="sheet">
         <header><h1>${t('shop')}</h1><b data-purse></b>
-          <nav role="tablist"><button type="button" role="tab" data-sheet="plan">${t('sheetPlan')}</button><button type="button" role="tab" data-sheet="tactics">${t('sheetTactics')}</button><kbd>Q</kbd></nav>
+          <nav role="tablist">${Object.entries(TABS).map(([id, label]) => `<button type="button" role="tab" data-sheet="${id}">${t(label)}</button>`).join('')}<kbd>Q</kbd></nav>
           <span>${t('shopHelp')}</span></header>
         <div class="page plan" role="tabpanel">
-          ${ROWS.map(([label, ids]) => `<div class="branch" style="--n:${Math.max(4, ids.length)}"><h2>${t(label)}</h2>${ids.map((id, i) => this.card(id, ids[i - 1])).join('')}${label === 'rowCab' ? '<div class="clutter" aria-hidden="true"></div>' : ''}</div>`).join('')}
+          ${ROWS.map((row) => this.branch(row)).join('')}
+        </div>
+        <div class="page yard" role="tabpanel">
+          ${YARD.map((row) => this.branch(row)).join('')}
+          <div class="clutter" aria-hidden="true"></div>
         </div>
         <div class="page tactics" role="tabpanel">
           <p>${t('tacticsHelp')}</p>
@@ -88,7 +100,7 @@ export class Workbench {
     window.addEventListener('blur', this.release);
     this.root.addEventListener('mousedown', (e) => { if (e.target === this.root) this.on.close(); });
     this.root.addEventListener('keydown', (e) => {
-      if (e.key.toLowerCase() === 'q') { this.show(this.sheet === 'plan' ? 'tactics' : 'plan', true); return; }
+      if (e.key.toLowerCase() === 'q') { const ids = Object.keys(TABS) as SheetId[]; this.show(ids[(ids.indexOf(this.sheet) + 1) % ids.length], true); return; }
       const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: COLUMNS, ArrowUp: -COLUMNS }[e.key], list = SHEETS[this.sheet];
       const now = list.findIndex((id) => this.cards.get(id)!.root === document.activeElement);
       if (!step || now < 0) return;
@@ -135,6 +147,9 @@ export class Workbench {
     (list.find((c) => c.dataset.status === 'buyable') ?? (this.sheet === 'plan' ? this.cards.get('fester_griff')!.root : list[0])).focus({ preventScroll: true });
   }
 
+  private branch([label, ids]: Row) {
+    return `<div class="branch" style="--n:${ids.length}"><h2>${t(label)}</h2>${ids.map((id, i) => this.card(id, ids[i - 1])).join('')}</div>`;
+  }
   private card(id: ItemId, left?: ItemId) {
     const max = isTool(id) ? 0 : (balance.nodes[id].max ?? TALLY);
     const linked = left && parentOf(id) === left ? ' linked' : '';

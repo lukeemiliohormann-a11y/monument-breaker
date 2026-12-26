@@ -14,9 +14,9 @@
 .sheet::after { right: -.5em; }
 
 /* Beide Blaetter liegen uebereinander, damit der Plan beim Wechsel gleich gross bleibt */
-.page { grid-area: 2 / 1; display: grid; gap: .75em 1.5em; grid-template-columns: 1fr 1fr; visibility: hidden; }
-.bench[data-sheet=plan].open .plan, .bench[data-sheet=tactics].open .tactics { visibility: visible; }
-.tactics { grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: auto auto 1fr 3.4em 1fr; gap: .4em 1.1em; }
+.page { grid-area: 2 / 1; display: grid; gap: .75em 1.1em; grid-template-columns: repeat(8, minmax(0, 1fr)); align-content: start; visibility: hidden; }
+.bench[data-sheet=plan].open .plan, .bench[data-sheet=yard].open .yard, .bench[data-sheet=tactics].open .tactics { visibility: visible; }
+.tactics { align-content: normal; grid-template-rows: auto auto 1fr 3.4em 1fr; gap: .4em 1.1em; }
 .tactics p { grid-column: 1 / -1; margin: 0; color: var(--dim); }
 .tactics h2 { grid-column: auto; border-bottom: 1px solid rgb(255 255 255 / .22); padding-bottom: .35em; }
 .card.tall { grid-template-rows: 2.2em auto auto 1fr auto; }
@@ -42,8 +42,7 @@
 .sheet h1 { font-size: 2.7em; line-height: 1; margin: 0; letter-spacing: -.01em; }
 .sheet header b { font-size: 2em; line-height: 1; }
 .sheet header span { margin-left: auto; color: var(--dim); }
-.branch { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: .3em 1.1em; align-items: stretch; }
-.branch[style*='8'] { grid-column: 1 / -1; column-gap: 1.16em; }
+.branch { grid-column: span var(--n); display: grid; grid-template-columns: subgrid; grid-template-rows: auto 1fr; gap: .3em 1.1em; align-items: stretch; }
 .sheet h2 { margin: 0; grid-column: 1 / -1; font-size: 1.15em; line-height: 1; font-weight: 500; color: var(--dim); }
 
 .card { all: unset; box-sizing: border-box; position: relative; display: grid; grid-template: 2.2em auto 1fr auto / 2.7em 1fr; column-gap: .55em; row-gap: .25em; padding: .5em .65em .5em; min-height: 9.4em;
@@ -81,7 +80,7 @@
 @keyframes draw { from { transform: scaleX(0) rotate(-.6deg); } to { transform: scaleX(1) rotate(-.6deg); } }
 @keyframes no { 50% { transform: translateX(.25em); } }
 
-.clutter { grid-column: 2 / -1; align-self: end; display: flex; flex-wrap: wrap; gap: .5em 1.6em; padding: 0 .6em .6em; }
+.clutter { grid-column: span 4; align-self: end; display: flex; flex-wrap: wrap; gap: .5em 1.6em; padding: 0 .6em .6em; }
 .clutter svg { height: 2.2em; fill: #6d7377; stroke: #1f2224; stroke-width: 1.6; fill-rule: evenodd; transform: translateY(var(--y)) rotate(var(--r)); animation: drop .25s ease-in; }
 @keyframes drop { from { transform: translateY(-1.6em) rotate(0); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .card, .open .sheet { animation: none !important; transition: none; } .bonds path { transition: none; } }

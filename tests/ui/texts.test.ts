@@ -3,6 +3,7 @@ import { radio, setLanguage, t, type TextKey } from '../../src/data/i18n';
 import { BUILDING_IDS, ITEM_IDS, MASTERIES } from '../../src/sim/Economy';
 import { drawn } from '../../src/ui/icons';
 import { ORDER } from '../../src/ui/Workbench';
+import { price } from '../../src/ui/format';
 import { defaults, readSettings } from '../../src/ui/settings';
 
 afterEach(() => setLanguage('de'));
@@ -35,6 +36,19 @@ describe('Werkbank', () => {
   });
   it('nennt bei jeder Meisterschaft beide Eigenschaften', () => {
     for (const id of MASTERIES.filter((i) => i !== 'saugkraft' && i !== 'radlader')) for (const k of ['t1', 't2']) expect(t(`${id}_${k}` as TextKey).length, id).toBeGreaterThan(5);
+  });
+});
+
+describe('Preise', () => {
+  it('stehen bis zur Milliarde aus, darueber kurz und immer aufgerundet', () => {
+    expect(price(12)).toBe('12 €');
+    expect(price(999_999_999)).toBe('999.999.999 €');
+    expect(price(3_649_536_000)).toBe('3,65 Mrd. €');
+    expect(price(6_019_650_000.000001)).toBe('6,02 Mrd. €');
+    expect(price(2e9)).toBe('2,00 Mrd. €');
+    expect(price(4.001e12)).toBe('4,01 Bio. €');
+    setLanguage('en');
+    expect(price(3_649_536_000)).toBe('3.65 bn €');
   });
 });
 

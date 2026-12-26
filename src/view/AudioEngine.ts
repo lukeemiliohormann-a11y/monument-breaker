@@ -1,4 +1,4 @@
-import type { Vec3 } from '../sim/part';
+import type { Material, Vec3 } from '../sim/part';
 import type { Feel } from './feel';
 import { RATE, type Baked, type BankSet } from './banks';
 import type { Place } from './looks';
@@ -12,8 +12,10 @@ const LOOPS: Partial<Record<Bank, readonly [number, number, Place?]>> = {
 };
 
 /** Maschinen laufen als Schleife, ihre Lautstaerke folgt dem Spiel */
-export type Machine = 'vacuum' | 'motor' | 'belt' | 'diesel';
-const MACHINES: readonly string[] = ['vacuum', 'motor', 'belt', 'diesel'];
+export type Machine = 'vacuum' | 'motor' | 'belt' | 'diesel' | 'hum';
+const MACHINES: readonly string[] = ['vacuum', 'motor', 'belt', 'diesel', 'hum'];
+/** Womit ein Material klingt, wenn man darauf schlaegt */
+const VOICE: Record<Material, Bank> = { stein: 'stein', holz: 'holz', eisen: 'iron', glas: 'glass' };
 
 type Bus = 'world' | 'impact';
 /** Hoechstzahl gleichzeitiger Stimmen. Der grosse Aufschlag hat Reserve, auch wenn vorher alles birst. */
@@ -98,6 +100,9 @@ export class AudioEngine {
     for (const [name, g] of this.loops) g.gain.setTargetAtTime(this.loudness(name), now, 0.5);
   }
 
+  /** Eisen und Glas klingen nur, wo es sie gibt */
+  hall() { this.bake('halle'); this.bake('fall'); }
+
   /** Eine Dauerschleife klingt nur an ihrem Ort */
   private loudness(name: Bank) {
     if (MACHINES.includes(name)) return this.driven.get(name) ?? 0;
@@ -181,9 +186,9 @@ export class AudioEngine {
   }
 
   /** `grip` macht den Stein mit jeder Stufe Fester Griff tiefer, `power` ist die Ladung des Hammers */
-  hit(material: 'stein' | 'holz', at: Vec3, weak: boolean, feel: Feel, grip: number, power: number) {
+  hit(material: Material, at: Vec3, weak: boolean, feel: Feel, grip: number, power: number) {
     const heavy = Math.min(1.35, 0.85 + power * 0.15);
-    this.play(material, feel.gain * heavy, { at, rate: (feel.rate * (0.95 + Math.random() * 0.1)) / (1 + grip * 0.035), wet: 0.25 });
+    this.play(VOICE[material], feel.gain * heavy, { at, rate: (feel.rate * (0.95 + Math.random() * 0.1)) / (1 + grip * 0.035), wet: 0.25 });
     this.play(feel.voice, feel.voiceGain * heavy * (weak ? 1.4 : 1), { at, rate: ((weak ? 1.12 : 0.97 + Math.random() * 0.06) / (1 + grip * 0.012)) / Math.sqrt(heavy), wet: 0.35 });
   }
   set volume(v: number) { this.level = v; if (this.master && this.ctx) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); }
@@ -191,10 +196,14 @@ export class AudioEngine {
   crit(at: Vec3) { this.play('snap', 0.55, { at, rate: 1.5, wet: 0.3 }); }
   chalk() { this.play('chalk', 0.5, { rate: 0.92 + Math.random() * 0.16, gap: 0.05 }); this.play('coin', 0.12, { rate: 0.7, gap: 0.05 }); }
   /** Lehrlinge sind leiser als der Spieler */
-  tap(at: Vec3, material: 'stein' | 'holz') { this.play(material, 0.28, { at, rate: 1.15 + Math.random() * 0.15, gap: 0.06 }); }
+  tap(at: Vec3, material: Material) { this.play(VOICE[material], 0.28, { at, rate: 1.15 + Math.random() * 0.15, gap: 0.06 }); }
   crackOpen(at: Vec3) { this.play('snap', 0.8, { at, wet: 0.4 }); }
   strain(at: Vec3) { this.play('creak', 0.55, { at, gap: 0.2, rate: 0.97 + Math.random() * 0.06, wet: 0.5 }); }
-  burst(at: Vec3, wood: boolean) { this.play(wood ? 'holz' : 'break', 0.6, { at, gap: 0.035, rate: 0.88 + Math.random() * 0.2, wet: 0.5 }); }
+  burst(at: Vec3, material: Material) {
+    this.play(material === 'stein' ? 'break' : VOICE[material], 0.6, { at, gap: 0.035, rate: (material === 'eisen' ? 0.55 : 0.88) + Math.random() * 0.2, wet: 0.5 });
+  }
+  /** Eine Scheibe zerspringt. Laeuft die Welle durchs Dach, klingt jede etwas anders. */
+  shatter(at: Vec3) { this.play('shatter', 0.75, { at, gap: 0.03, rate: 0.82 + Math.random() * 0.36, wet: 0.5 }); }
   land(at: Vec3, speed: number, size: number) {
     this.play('thud', Math.min(0.8, 0.09 * speed), { at, gap: 0.022, rate: Math.max(0.6, 1.5 - size * 1.4) * (0.92 + Math.random() * 0.16), wet: 0.2 });
   }

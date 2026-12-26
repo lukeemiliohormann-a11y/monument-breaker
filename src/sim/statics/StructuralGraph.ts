@@ -66,7 +66,7 @@ export class StructuralGraph {
       const maxHp = (share[id] / sum) * substance * hardness;
       return {
         ...d, id, maxHp, hp: maxHp, isGrounded: d.pos[1] - d.halfExtents[1] < TOUCH,
-        mass: volume(d) * DENSITY[d.material], maxLoad: Infinity, load: 0, state: 'intact', crackTimer: 0,
+        mass: volume(d) * DENSITY[d.material] * (d.fill ?? 1), maxLoad: Infinity, load: 0, state: 'intact', crackTimer: 0,
       };
     });
     this.below = defs.map(() => []);
@@ -203,6 +203,7 @@ export class StructuralGraph {
 
   private resolve(out: StaticsResult, maxIterations: number) {
     let budget = maxIterations;
+    const settled = new Set<number>();
     while (this.dirty.size) {
       if (budget-- <= 0) throw new Error(`Statik wird nach ${maxIterations} Durchgaengen nicht stabil`);
       const seeds = [...this.dirty].filter((id) => this.isStanding(id)).sort((a, b) => a - b);
@@ -220,13 +221,14 @@ export class StructuralGraph {
       }
       const area = this.closure([...up], this.below, 'lower');
       const tipping = this.loads(area);
-      if (tipping >= 0) {
-        this.detach(this.superstructure(tipping), 'tip', out);
-        for (const id of seeds) if (this.isStanding(id)) this.dirty.add(id);
-        continue;
+      for (const id of area) settled.add(id);
+      if (tipping.length) {
+        // Die Lasten stehen schon. Neu gerechnet wird nur, was am gefallenen Teil hing, und was ausserdem kippt.
+        this.detach(this.superstructure(tipping.pop()!), 'tip', out);
+        for (const u of tipping) for (const id of this.units[u]) if (this.isStanding(id)) this.dirty.add(id);
       }
-      for (const id of [...area].sort((a, b) => a - b)) this.checkOverload(id, out);
     }
+    for (const id of [...settled].sort((a, b) => a - b)) this.checkOverload(id, out);
   }
 
   private tippingUnit(lost: Set<number>) {
@@ -242,12 +244,19 @@ export class StructuralGraph {
 
   /** Verbindungen einer Einheit zu anderen stehenden Einheiten */
   private outer(u: number, links: number[][]) {
-    return this.units[u].filter((id) => this.isStanding(id)).flatMap((id) => links[id]).map((l) => this.supports[l])
-      .filter((l) => this.isStanding(l.lower) && this.isStanding(l.upper) && this.unitOf[l.lower] !== this.unitOf[l.upper]);
+    const out: SupportLink[] = [];
+    for (const id of this.units[u]) {
+      if (!this.isStanding(id)) continue;
+      for (const i of links[id]) {
+        const l = this.supports[i];
+        if (this.isStanding(l.lower) && this.isStanding(l.upper) && this.unitOf[l.lower] !== this.unitOf[l.upper]) out.push(l);
+      }
+    }
+    return out;
   }
 
   /** Eigengewicht plus alles, was die Einheit von oben bekommt, mit Hebelsummen */
-  private weightOn(u: number, ids: number[]) {
+  private weightOn(u: number, ids: number[], over = this.outer(u, this.above)) {
     let W = 0, X = 0, Z = 0;
     const own = new Map<number, number>();
     for (const id of ids) {
@@ -255,7 +264,7 @@ export class StructuralGraph {
       W += p.mass; X += p.mass * p.pos[0]; Z += p.mass * p.pos[2];
       own.set(id, p.mass);
     }
-    for (const l of this.outer(u, this.above)) {
+    for (const l of over) {
       W += l.force; X += (l.force * (l.x0 + l.x1)) / 2; Z += (l.force * (l.z0 + l.z1)) / 2;
       own.set(l.lower, own.get(l.lower)! + l.force);
     }
@@ -328,20 +337,27 @@ export class StructuralGraph {
     for (const id of parts) this.leave(id, 'detached');
   }
 
-  /** Schritt 3: Lasten von oben nach unten. Gibt die unterste kippende Einheit zurueck oder -1. */
-  private loads(area: Set<number>): number {
+  /** Schritt 3: Lasten von oben nach unten. Nennt die kippenden Einheiten, die unterste zuletzt. */
+  private loads(area: Set<number>): number[] {
     const units = [...new Set([...area].map((id) => this.unitOf[id]))].sort((a, b) => a - b);
     const inArea = new Set(units);
-    const waiting = new Map(units.map((u) => [u, this.outer(u, this.above).filter((l) => inArea.has(this.unitOf[l.upper])).length]));
+    const waiting = new Map<number, number>(), over = new Map<number, SupportLink[]>();
+    for (const u of units) {
+      const links = this.outer(u, this.above);
+      let n = 0;
+      for (const l of links) if (inArea.has(this.unitOf[l.upper])) n++;
+      over.set(u, links);
+      waiting.set(u, n);
+    }
     const order = units.filter((u) => !waiting.get(u));
-    let tipping = -1;
+    const tipping: number[] = [];
     for (let i = 0; i < order.length; i++) {
       const u = order[i];
       const ids = this.units[u].filter((id) => this.isStanding(id));
-      const { W, X, Z, own } = this.weightOn(u, ids);
+      const { W, X, Z, own } = this.weightOn(u, ids, over.get(u));
       const links = this.outer(u, this.below);
       const grounded = ids.some((id) => this.parts[id].isGrounded);
-      if (!grounded && this.tips(ids, links, X / W, Z / W)) tipping = u;
+      if (!grounded && this.tips(ids, links, X / W, Z / W)) tipping.push(u);
       if (links.length) this.distribute(u, links, W, X / W, Z / W);
       const single = ids.length === 1;
       for (const id of ids) this.parts[id].load = single ? W : own.get(id)!;
@@ -372,16 +388,19 @@ export class StructuralGraph {
   }
 
   private tips(ids: number[], links: SupportLink[], x: number, z: number) {
+    // Schwerpunkt ueber einer Auflage: Dann kippt nichts, und die Huelle bleibt ungerechnet
+    for (const l of links) if (x >= l.x0 && x <= l.x1 && z >= l.z0 && z <= l.z1) return false;
     const corners: Point2[] = links.flatMap((l) => [[l.x0, l.z0], [l.x0, l.z1], [l.x1, l.z0], [l.x1, l.z1]] as Point2[]);
-    const held = ids.some((id) => this.tied[id].some((n) => this.isStanding(n) && !ids.includes(n)));
-    return outsideDistance(corners, x, z) > S.tipTolerance + (held ? S.tieTolerance : 0);
+    const out = outsideDistance(corners, x, z);
+    return out > S.tipTolerance && out > S.tipTolerance + (ids.some((id) => this.tied[id].some((n) => this.isStanding(n) && !ids.includes(n))) ? S.tieTolerance : 0);
   }
 
   /** Einheiten geben Last nach Hebel an ihre Stuetzenreihen, Einzelteile nach Auflageflaeche */
   private distribute(unit: number, links: SupportLink[], W: number, x: number, z: number) {
     const rowOf = (l: SupportLink) => this.parts[l.lower].row;
     if (!links.every((l) => rowOf(l) !== null)) {
-      const area = links.reduce((a, l) => a + l.area, 0);
+      let area = 0;
+      for (const l of links) area += l.area;
       for (const l of links) l.force = (W * l.area) / area;
       return;
     }

@@ -1,5 +1,5 @@
 export type Vec3 = readonly [number, number, number];
-export type Material = 'stein' | 'holz';
+export type Material = 'stein' | 'holz' | 'eisen' | 'glas';
 export type PartKind = 'stuetze' | 'mauer' | 'dach' | 'schild' | 'moebel' | 'figur';
 
 export interface PartDef {
@@ -19,6 +19,10 @@ export interface PartDef {
   /** Trommel statt Quader */
   round?: boolean;
   label?: string;
+  /** Welcher Teil des Quaders wirklich Stoff ist: Hohle Saeulen und Gitter wiegen weniger, als ihr Umriss vermuten laesst */
+  fill?: number;
+  /** Schraeg liegendes Stueck eines Bogens in der Ebene quer zur z-Achse. Nur Anzeige, sonst zaehlt der Quader darum. */
+  bend?: { turn: number; length: number; thick: number; out: number };
 }
 
 /** Quader mit Unterkante `bottom`, Massen in Metern */

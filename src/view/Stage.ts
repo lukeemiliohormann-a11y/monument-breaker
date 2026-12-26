@@ -15,6 +15,8 @@ import { Park } from './Park';
 import { Kit, kitMaterial } from './kit';
 import { ORANGE, TONE } from './palette';
 import { skyUniforms } from './photos';
+import { glazing, lay } from './panes';
+import { Wings } from './Wings';
 import { stoneNoise } from './stoneNoise';
 
 /** Himmel, Licht, Boden, Kulisse */
@@ -77,6 +79,7 @@ export class Stage {
       scene.add(this.grounds.group);
     }
     this.scenery(site);
+    if (site.wings) scene.add(this.keep(new Wings(site)).group);
     scene.add(this.tower());
     if (site.exit) this.outlook(site.exit.next, site.exit.z + Math.sign(site.exit.z) * site.exit.far);
     scene.traverse((o) => {
@@ -196,6 +199,13 @@ export class Stage {
             new THREE.Vector3(x + (hash(z + i) - 0.5) * 2.2, 3.7 + hash(x * 2 + i) * 1.9, z + (hash(x * 5 + i) - 0.5) * 2.2),
             new THREE.Quaternion().setFromEuler(new THREE.Euler(i, i * 2, 0)), new THREE.Vector3(r, r * 0.85, r)));
         }
+      } else if (kind === 'ulme') {
+        // Rund 18 m hoch, die Krone passt unter das Bogendach
+        put(x, 4.5, z, 2 * a, 9, 2 * c, 0.34);
+        for (let i = 0; i < 16; i++) {
+          const r = 1.5 + hash(x + i * 7) * 1.2, turn = i * 2.4, up = i / 15, wide = 3.4 * Math.sin(Math.PI * (0.18 + 0.75 * up));
+          crowns.push(new THREE.Matrix4().compose(new THREE.Vector3(x + Math.cos(turn) * wide, 7 + up * 9.6, z + Math.sin(turn) * wide), new THREE.Quaternion().setFromEuler(new THREE.Euler(i, i * 2, 0)), new THREE.Vector3(r, r * 0.9, r)));
+        }
       } else if (kind === 'kiosk' && this.grounds) this.kiosk(x, z, a, b, c, put);
       else if (kind === 'kiosk') {
         put(x, y, z, 2 * a, 2 * b, 2 * c, 0.66);
@@ -218,7 +228,7 @@ export class Stage {
       const a = (i / 44) * Math.PI * 2 + hash(i) * 0.1, r = hash(i * 3) * 26;
       const x = Math.cos(a) * (site.half[0] * 1.2 + 3 + r), z = Math.sin(a) * (site.half[1] * 1.2 + 3 + r), h = 3 + hash(i * 5) * 2;
       // Die Sichtachse durch das Parktor bleibt frei
-      if (Math.abs(x) < 13 || (site.basin && z < site.basin.edge + 6)) continue;
+      if (Math.abs(x) < 13 || (site.basin && z < site.basin.edge + 6) || (site.wings && Math.abs(x) > site.wings.from - 5 && Math.abs(z) < 68)) continue;
       put(x, h / 2, z, 0.4, h, 0.4, 0.34);
       for (let k = 0; k < 3; k++) crowns.push(new THREE.Matrix4().compose(
         new THREE.Vector3(x + (hash(i + k) - 0.5) * 2.4, h + 0.9 + k * 0.8, z + (hash(i * 2 + k) - 0.5) * 2.4),
@@ -284,7 +294,13 @@ export class Stage {
     const cubes = this.keep(new BlockMesh(parts.length + 60, mat, false)), drums = this.keep(new BlockMesh(parts.length, mat, false, columnGeometry()));
     const { stone, patina } = this.look.colors, hue = (kind: PartKind) => (this.grounds ? new THREE.Color(kind === 'figur' ? patina : stone).multiplyScalar(kind === 'figur' ? 0.6 : 0.8 + TONE[kind] * 0.3) : TONE[kind]);
     cubes.begin(); drums.begin();
-    parts.forEach(({ pos, halfExtents: h, kind, round, label }, i) => {
+    const flat = new THREE.Vector3(0, 0, 1), q = new THREE.Quaternion();
+    parts.forEach(({ pos, halfExtents: h, kind, round, label, bend, material }, i) => {
+      if (bend || material === 'glas') {
+        const p = { bend, label, halfExtents: h };
+        for (const s of material === 'glas' && !round ? glazing(p).panes : [lay(p)]) cubes.push(m.compose(new THREE.Vector3(pos[0] + s.x, pos[1] + s.y, pos[2] + s.z + z), q.setFromAxisAngle(flat, s.turn), new THREE.Vector3(s.w, s.h, s.d)), material === 'glas' ? 0.9 : hue(kind), 0, 0, hash(i));
+        return;
+      }
       for (const f of (label && FIGURES[label]) || [{ x: 0, y: 0, z: 0, w: 2 * h[0], h: 2 * h[1], d: 2 * h[2] }]) {
         (round ? drums : cubes).push(m.makeScale(f.w, f.h, f.d).setPosition(pos[0] + f.x, pos[1] + f.y, pos[2] + f.z + z), hue(kind), 0, 0, hash(i));
       }

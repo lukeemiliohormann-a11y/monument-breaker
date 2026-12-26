@@ -159,8 +159,9 @@ export class Bot {
     this.shop();
     this.flood(player.pos);
     const target = this.chute();
-    // Holen die Kaehne weit mehr, als er tragen kann, schlaegt er weiter, auch mit vollem Rucksack
-    if (this.s.barges.length && sim.economy.bargeRate() > sim.economy.transport() * 4 && sim.ledger.standing > sim.crumb) { this.goal = 'schlagen'; this.pickPart(); return; }
+    // Holen Kaehne oder Kipper weit mehr, als er tragen kann, schlaegt er weiter, auch mit vollem Rucksack
+    const fleet = this.s.barges.length ? sim.economy.bargeRate() : this.s.trucks.length ? sim.economy.truckRate() : 0;
+    if (fleet > sim.economy.transport() * 4 && sim.ledger.standing > sim.crumb) { this.goal = 'schlagen'; this.pickPart(); return; }
     const auto = sim.autoCollect();
     const loose = heaps.list.filter((h) => h.resting && h.amount > 0.05);
     const pending = heaps.flying.length > 0;

@@ -30,8 +30,8 @@ describe('Kaufregeln', () => {
     expect(e.status('fester_griff')).toBe('max');
     expect(e.buy('fester_griff')).toBe(false);
   });
-  it('es gibt genau 43 Knoten und 8 Werkzeuge', () => {
-    expect(NODE_IDS).toHaveLength(43);
+  it('es gibt genau 50 Knoten und 8 Werkzeuge', () => {
+    expect(NODE_IDS).toHaveLength(50);
     expect(TOOL_IDS).toHaveLength(8);
   });
   it('die alten Werkzeuge behalten ihre Plaetze in der Leiste', () => {
