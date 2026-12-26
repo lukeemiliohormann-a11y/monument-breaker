@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import balance from '../../src/data/balance.json';
 import type { Session } from '../../src/world/Session';
-import type { NodeId } from '../../src/sim/Economy';
+import type { BuildingId, NodeId } from '../../src/sim/Economy';
+import { Crew } from '../../src/world/Crew';
 import { advance, counted, partId, start } from './helpers';
 
 const heap = (s: Session, at: readonly [number, number, number], amount: number) => { s.sim.ledger.move('standing', 'heaps', amount); s.heaps.add(at, amount, -1); };
@@ -63,6 +64,24 @@ describe('Lehrlinge', () => {
     advance(s, 200, {}, look);
     expect(collapse).toBe(0);
   });
+  it.each(['kassenhaus', 'brandenburger_tor', 'leuchtturm', 'kristallpalast', 'kolosseum'] as BuildingId[])('loesen auch voll ausgebaut selbst keinen Einsturz aus: %s', async (building) => {
+    const s = await start(1, building), { economy, graph } = s.sim;
+    economy.building = balance.buildings[building].index;
+    Object.assign(economy.levels, { erster_lehrling: 6, eingespielt: 8, abbruchroboter: 6, ausbildung: 4, werkstatt_niveau: 150 });
+    // Die am staerksten belasteten Teile, die etwas tragen
+    const loaded = graph.parts.filter((p) => p.row !== null).sort((a, b) => graph.stress(b.id) - graph.stress(a.id)).slice(0, 3);
+    let collapse = 0, hits = 0;
+    for (const p of loaded) {
+      const crew = new Crew(s.sim, [p.pos[0] + 2, 0, p.pos[2] + 2]);
+      const help = s as unknown as { crew: Crew; work: { part: number; time: number; from: number[] } | null };
+      help.crew = crew;
+      s.player.teleport([p.pos[0] + p.halfExtents[0] + 1.5, 0, p.pos[2]]);
+      help.work = { part: p.id, time: s.sim.time, from: [...s.player.pos] };
+      advance(s, balance.crew.join, {}, () => { for (const e of s.drain()) { if (e.type === 'release' || e.type === 'crack') collapse++; if (e.type === 'crew') hits++; } });
+    }
+    expect(hits).toBeGreaterThan(0);
+    expect(collapse).toBe(0);
+  }, 60_000);
   it('arbeiten zu mehreren am selben Teil, damit bald etwas faellt', async () => {
     const s = await gate({ erster_lehrling: 6, werkstatt_niveau: 25 });
     advance(s, 30);
