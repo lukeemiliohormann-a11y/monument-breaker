@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import balance from '../data/balance.json';
 import type { BuildingId } from '../sim/Economy';
-import type { Vec3 } from '../sim/part';
-import { nearestOnBox } from '../world/math';
+import { nearestOnPart, type Vec3 } from '../sim/part';
 import type { WorldEvent } from '../world/events';
 import type { Session } from '../world/Session';
 import { AudioEngine } from './AudioEngine';
@@ -98,7 +97,7 @@ export class View {
     this.clear();
     this.session = session;
     const look = this.lookOf(session.sim.building);
-    this.look = (session.site.basin || session.site.wings) && !look.finished ? wide(look) : look;
+    this.look = (session.site.basin || session.site.wings || session.site.ring?.round) && !look.finished ? wide(look) : look;
     void this.prepare(session.sim.building);
     uploadPhotos(this.look, this.renderer);
     this.stage = new Stage(session.site, this.look, this.renderer);
@@ -110,7 +109,7 @@ export class View {
     this.labels = new Labels();
     this.gear = new Gear(this.look);
     this.harbor = session.site.basin ? new Harbor(session.site, this.look, balance.barge.most) : null;
-    this.haul = session.site.ring ? new Haul(this.look, balance.truck.most) : null;
+    this.haul = session.site.ring ? new Haul(this.look, balance.truck.most, session.site.ring.round ? balance.digger.most : 0) : null;
     this.flames = new Flames(this.look);
     this.trails.clear();
     this.haze = 0;
@@ -234,6 +233,18 @@ export class View {
           audio.tap(e.pos, e.material);
           particles.chips(e.pos, [0, 1, 0], 4, 1.8, 0.035, 0.7, 0, undefined, e.material === 'holz');
           break;
+        case 'chisel':
+          audio.chisel(e.pos);
+          particles.chips(e.pos, [0, 0.4, 0], 5, 2, 0.05, 0.7);
+          particles.puff(e.pos, 1, 0.15, 0.3, 0.9, 0.35);
+          break;
+        case 'thrust':
+          // Der Bogen nebenan drueckt: Der Pfeiler reisst auf, bevor er nachgibt
+          audio.thrust(e.pos);
+          particles.chips(e.pos, [0, 0.5, 0], 12, 2.6, 0.08, 0.7);
+          particles.puff(e.pos, 5, 0.6, 0.6, 1.5, 0.5);
+          rig.shake(0.12);
+          break;
         case 'buy': audio.chalk(); break;
         case 'chain': tier = Math.max(tier, e.tier); break;
         case 'release':
@@ -340,8 +351,10 @@ export class View {
     if (tier === 1) this.slowdown(0.4, 0.18);
     if (tier === 2) { this.slowdown(0.3, 0.4); rig.shake(0.5); }
     if ((tier === 3 || roof) && !rig.filming) {
+      const round = !!this.session.site.ring?.round;
+      if (round && last) rig.startRing(last);
       const height = roof?.[1] ?? (span > 5 ? 14 : 4.8), z = this.session.site.wings ? (last?.[2] ?? 0) : 0;
-      rig.startFilm([roof ? roof[0] : 0, height, z], this.session.site.chutes[0], span, !!this.session.site.wings);
+      if (!round) rig.startFilm([roof ? roof[0] : 0, height, z], this.session.site.chutes[0], span, !!this.session.site.wings);
       this.filmTimeout = 2.5;
     }
     if (roof) { this.filmTimeout = 8.5; this.slowdown(0.7, 6); }
@@ -415,7 +428,7 @@ export class View {
     const { graph } = this.session.sim;
     for (const p of graph.parts) {
       if (!p.name.includes('balken-') || p.name.startsWith('quer') || !graph.isStanding(p.id)) continue;
-      const near = nearestOnBox(p.pos, p.halfExtents, [cx, p.pos[1], cz]);
+      const near = nearestOnPart(p, [cx, p.pos[1], cz]);
       if (Math.hypot(near[0] - cx, near[2] - cz) > 4) continue;
       for (let i = 0; i < 7; i++) {
         const x = Math.max(p.pos[0] - p.halfExtents[0], Math.min(p.pos[0] + p.halfExtents[0], cx + (Math.random() - 0.5) * 7));

@@ -28,6 +28,7 @@ describe('Aufnahmen', () => {
   });
   it('was noch nicht freigegeben ist, bleibt grau', () => {
     expect(LOOKS.leuchtturm).toMatchObject({ finished: false, photo: null });
+    expect(LOOKS.kolosseum).toMatchObject({ finished: false, photo: null });
   });
 });
 

@@ -13,9 +13,14 @@ export const rotate = (q: Quat, v: Vec3): Vec3 => {
   const t = scale(cross(u, v), 2);
   return add(add(v, scale(t, q[3])), cross(u, t));
 };
+/** Erst `b`, dann `a` */
+export const turn = (a: Quat, b: Quat): Quat => {
+  const v = add(add(scale([b[0], b[1], b[2]], a[3]), scale([a[0], a[1], a[2]], b[3])), cross([a[0], a[1], a[2]], [b[0], b[1], b[2]]));
+  return [...v, a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+};
+/** Drehung um die Hochachse */
+export const upright = (yaw = 0): Quat => [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
 export const axisAngle = (axis: Vec3, angle: number): Quat => {
   const s = Math.sin(angle / 2);
   return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(angle / 2)];
 };
-export const nearestOnBox = (centre: Vec3, half: Vec3, p: Vec3): Vec3 =>
-  [0, 1, 2].map((k) => Math.max(centre[k] - half[k], Math.min(centre[k] + half[k], p[k]))) as unknown as Vec3;

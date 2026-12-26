@@ -3,9 +3,10 @@ import { Economy, type BuildingId, type ToolId } from './sim/Economy';
 import { EVENING, GREY, MORNING, type Look } from './view/looks';
 import { IDLE, Session, STEP } from './world/Session';
 
-/** `?probe=1` zeigt das Tor und `kassenhaus` das Kassenhaus wie im Spiel, `alt` und `alt-kassenhaus` das fruehere Aussehen ohne Aufnahmen, `grau` das Tor in Grau, `kristallpalast` den Palast wie im Spiel und `alt-kristallpalast` ihn in Grau. Fehlt im Build. */
+/** `?probe=1` zeigt das Tor und `kassenhaus` das Kassenhaus wie im Spiel, `alt` und `alt-kassenhaus` das fruehere Aussehen ohne Aufnahmen, `grau` das Tor in Grau, `kolosseum` das Kolosseum, `kristallpalast` den Palast wie im Spiel und `alt-kristallpalast` ihn in Grau. Fehlt im Build. */
 export function preview(which: string | null): { session: Session; looks: Partial<Record<BuildingId, Look>> } {
   if (which === 'leuchtturm') return { session: lighthouse(), looks: {} };
+  if (which === 'kolosseum') return { session: arena(), looks: {} };
   if (which?.includes('kristall')) return { session: palace(), looks: which.startsWith('alt') ? { kristallpalast: GREY } : {} };
   if (which?.endsWith('kassenhaus')) return { session: ticketHouse(), looks: which.startsWith('alt') ? { kassenhaus: MORNING } : {} };
   return { session: gate(), looks: which === 'grau' ? { brandenburger_tor: GREY } : which === 'alt' ? { brandenburger_tor: EVENING } : {} };
@@ -34,6 +35,18 @@ function palace() {
   economy.tools = Object.keys(balance.tools) as ToolId[];
   Object.assign(economy.levels, { statikblick: 1, muldenkipper: 4, resonanz: 3, schwerer_aufprall: 3 });
   return new Session('kristallpalast', 7, economy);
+}
+
+/** Ein frisches Kolosseum mit allem Werkzeug, zwei Kippern und einem Bagger. Sechs Pfeiler vorn sind angeschlagen, damit die Welle ein Stueck laeuft. */
+function arena() {
+  const economy = new Economy();
+  economy.building = 4;
+  economy.tools = Object.keys(balance.tools) as ToolId[];
+  Object.assign(economy.levels, { statikblick: 1, muldenkipper: 4, bagger: 1, bogenschub: 2 });
+  const session = new Session('kolosseum', 7, economy), { sim } = session;
+  for (const p of sim.graph.parts) if (p.ring?.name === 'a' && p.unit === null && p.ring.at >= 17 && p.ring.at < 23) sim.hurt(p.id, p.maxHp * 0.5);
+  sim.ledger.move('heaps', 'sold', sim.ledger.heaps);
+  return session;
 }
 
 /** die zweite Saeule von links ist heil, die dritte rissig, die rechte zerbrochen. */

@@ -32,6 +32,10 @@ const TEXT = {
   kristallpalast_brief: ['Glas singt, wenn man es trifft. Wird es laut, springt eine Scheibe und nimmt die nächste mit.', 'Glass sings when you hit it. Once it is loud, one pane bursts and takes the next along.'],
   kristallpalast_size: ['Querschiff, 124 m lang, 33 m hoch', 'Transept, 124 m long, 33 m tall'],
   doneSubPalace: ['Wer im Glashaus sitzt, hätte nicht löffeln sollen.', 'People in glass houses should not use teaspoons.'],
+  kolosseum: ['Kolosseum', 'Colosseum'],
+  kolosseum_brief: ['Fehlen zwei Pfeiler nebeneinander, stürzt die Wand. Angeschlagene Nachbarn reißt sie mit.', 'Take out two piers side by side and the wall falls. It drags chipped neighbours along.'],
+  kolosseum_size: ['188 m lang, 156 m breit, 48,5 m hoch', '188 m long, 156 m wide, 48.5 m tall'],
+  doneSubArena: ['Brot und Spiele. Das Brot war der Löffel.', 'Bread and circuses. The spoon was for the bread.'],
   leuchtturm_size: ['30 m breit, 106 m hoch', '30 m wide, 106 m tall'],
   limitedBy: ['Bremst', 'Held back by'],
   limitHand: ['Schlag', 'strikes'],
@@ -44,7 +48,7 @@ const TEXT = {
   shop: ['Werkbank', 'Workbench'],
   shopHint: ['Das reicht für die Werkbank', 'Enough for the workbench'],
   shopHelp: ['Halten kauft mehrere Stufen · E oder Tab schließt', 'Hold to buy several levels · E or Tab closes'],
-  rowTools: ['Werkzeug', 'Tools'], rowHand: ['Schlag', 'Strikes'], rowTransport: ['Transport', 'Transport'], rowSite: ['Baustelle', 'Site'], rowBlast: ['Sprengen', 'Blasting'], rowGear: ['Räumgerät', 'Clearing'], rowCab: ['Am Steuer', 'At the wheel'], rowYard: ['Großbaustelle', 'Heavy plant'], rowQuake: ['Erschütterung', 'Shockwaves'],
+  rowTools: ['Werkzeug', 'Tools'], rowHand: ['Schlag', 'Strikes'], rowTransport: ['Transport', 'Transport'], rowSite: ['Baustelle', 'Site'], rowBlast: ['Sprengen', 'Blasting'], rowGear: ['Räumgerät', 'Clearing'], rowCab: ['Am Steuer', 'At the wheel'], rowYard: ['Großbaustelle', 'Heavy plant'], rowArena: ['Steinbruch', 'Quarry'], rowQuake: ['Erschütterung', 'Shockwaves'],
   billion: ['Mrd.', 'bn'], trillion: ['Bio.', 'tn'],
   sheetPlan: ['Ausbau', 'Upgrades'], sheetYard: ['Baustelle', 'Site'], sheetTactics: ['Taktiken', 'Tactics'],
   tacticsHelp: ['Meister ein Werkzeug. Zwei Meister zusammen öffnen die Synergie darunter.', 'Master a tool. Two masteries together open the synergy below.'],
@@ -108,11 +112,16 @@ const TEXT = {
   schwerer_aufprall: ['Schwerer Aufprall', 'Heavy Impact'], schwerer_aufprall_fx: ['Aufschläge beschädigen Stützen in der Nähe', 'Impacts damage nearby supports'],
   resonanz: ['Resonanz', 'Resonance'], resonanz_fx: ['Springt eine Scheibe, schwingen die Nachbarn stärker', 'When a pane bursts, its neighbours ring louder'],
   materialkunde: ['Materialkunde', 'Material Lore'], materialkunde_fx: ['+7 % auf alles, vom Schlag bis zum Transport', '+7% to everything, from strikes to transport'],
+  bagger: ['Abbruchbagger', 'Excavator'], bagger_fx: ['Schlägt Pfeiler nur an, der Sturz bleibt deiner', 'Only chips the piers, the collapse stays yours'],
+  bogenschub: ['Bogenschub', 'Arch Thrust'], bogenschub_fx: ['Fällt ein Streifen, drückt er die Nachbarn stärker', 'A falling strip pushes its neighbours harder'],
+  spolien: ['Spolien', 'Reclaimed Stone'], spolien_fx: ['Ganze Quader kauft man gern, +12 % Erlös', 'Whole blocks sell well, +12% earnings'],
+  fuhrpark: ['Fuhrpark', 'Motor Pool'], fuhrpark_fx: ['Alle Fahrzeuge laden noch einmal 60 % mehr', 'All vehicles carry another 60% more'],
+  diamantmeissel: ['Diamantmeißel', 'Diamond Chisel'], diamantmeissel_fx: ['+20 % Schaden, auch für den Bagger', '+20% damage, for the excavator too'],
   werkstatt_niveau: ['Werkstatt-Niveau', 'Workshop Level'], werkstatt_niveau_fx: ['+3 % auf alles, ohne Ende', '+3% to everything, endless'],
 } as const satisfies Record<string, readonly [string, string]>;
 
 /** Funksprueche des Parkdirektors, einer je zehn Prozent */
-const RADIO: Record<'kassenhaus' | 'brandenburger_tor' | 'leuchtturm' | 'kristallpalast', readonly (readonly [string, string])[]> = {
+const RADIO: Record<'kassenhaus' | 'brandenburger_tor' | 'leuchtturm' | 'kristallpalast' | 'kolosseum', readonly (readonly [string, string])[]> = {
   kassenhaus: [
     ['Direktor hier. Kratzt da jemand an meinem Kassenhaus?', 'Director here. Is someone scratching at my ticket office?'],
     ['Mit einem Teelöffel? Gut, dann bin ich ja beruhigt.', 'With a teaspoon? Well, that is a relief.'],
@@ -160,6 +169,18 @@ const RADIO: Record<'kassenhaus' | 'brandenburger_tor' | 'leuchtturm' | 'kristal
     ['Der Brunnen war aus vier Tonnen Glas. War.', 'The fountain was four tons of glass. Was.'],
     ['Man sieht jetzt sehr gut hinein. Man sieht auch gut hindurch.', 'You can see in very well now. You can also see right through.'],
     ['Alles in Scherben. Das bringt Glück, sagt man. Viel Glück.', 'All in shards. Brings luck, they say. Good luck.'],
+  ],
+  kolosseum: [
+    ['Fünfzigtausend Plätze. Heute sind alle frei.', 'Fifty thousand seats. Today they are all free.'],
+    ['Eingang LXXVI ist zu. Nehmen Sie einfach die Wand.', 'Entrance LXXVI is closed. Just use the wall.'],
+    ['Zwei Pfeiler, ein Streifen. Rom wurde auch nicht an einem Tag abgebaut.', 'Two piers, one strip. Rome was not dismantled in a day either.'],
+    ['Die Löwen sind längst ausgezogen. Sie hatten so ein Gefühl.', 'The lions moved out long ago. They had a feeling.'],
+    ['Halbzeit. Der Kaiser hebt den Daumen. Oder senkt ihn. Schwer zu sagen.', 'Halfway. The emperor gives a thumbs up. Or down. Hard to tell.'],
+    ['Die Päpste haben hier Steine geholt. Aber die hatten keinen Löffel.', 'The popes took stone from here too. But they had no spoon.'],
+    ['Es läuft rund. Also, es lief rund. Jetzt fehlt da was.', 'It all went round nicely. Well, it did. Now a bit is missing.'],
+    ['Wer hat die Pausenglocke geläutet? Ach, das war der dritte Rang.', 'Who rang the interval bell? Oh, that was the third tier.'],
+    ['Man hat jetzt von jedem Platz freie Sicht. Auf Rom.', 'Every seat now has a clear view. Of Rome.'],
+    ['Zweitausend Jahre Spielzeit. Und Sie holen den letzten Punkt.', 'Two thousand years of play. And you score the final point.'],
   ],
 };
 

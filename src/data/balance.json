@@ -6,7 +6,9 @@
     "leuchtturm": { "index": 2, "substance": 150000000, "hardness": 2.5, "value": 9, "basin": true,
       "shares": { "sockel": 0.16, "turm": 0.76, "rampe": 0.08 } },
     "kristallpalast": { "index": 3, "substance": 5800000000, "hardness": 4, "value": 20, "yard": true,
-      "shares": { "eisen": 0.42, "glas": 0.32, "holz": 0.25, "brunnen": 0.01 } }
+      "shares": { "eisen": 0.42, "glas": 0.32, "holz": 0.25, "brunnen": 0.01 } },
+    "kolosseum": { "index": 4, "substance": 400000000000, "hardness": 50, "value": 235, "yard": true, "arches": true,
+      "shares": { "pfeiler": 0.42, "aussen": 0.28, "gaenge": 0.18, "raenge": 0.12 } }
   },
   "tools": {
     "teeloeffel": { "damage": 2, "price": 0, "building": 0, "interval": 0.36, "seekRadius": 0.45 },
@@ -68,6 +70,11 @@
     "abbruchroboter": { "max": 6, "price": 160000000, "growth": 2.1, "building": 3, "parent": "eingespielt", "effect": 10 },
     "hydraulik": { "max": 8, "price": 260000000, "growth": 2.1, "building": 3, "parent": "muldenkipper", "effect": 1.12, "lifts": ["radlader", "kipper"] },
     "grosse_schaufel": { "max": 6, "price": 840000000, "growth": 2.1, "building": 3, "parent": "hydraulik", "effect": 1.25, "lifts": ["radlader", "kipper", "roboter"] },
+    "bagger": { "max": 8, "price": 14000000000, "growth": 2.4, "building": 4, "parent": null, "effect": 2 },
+    "bogenschub": { "max": 6, "price": 32000000000, "growth": 2.1, "building": 4, "parent": "schwerer_aufprall", "effect": 0.06 },
+    "spolien": { "max": 6, "price": 48000000000, "growth": 2.1, "building": 4, "parent": "sortieranlage", "effect": 0.12 },
+    "fuhrpark": { "max": 6, "price": 60000000000, "growth": 2.1, "building": 4, "parent": "grosse_schaufel", "effect": 1.6, "lifts": ["radlader", "kipper", "roboter"] },
+    "diamantmeissel": { "max": 6, "price": 80000000000, "growth": 2.1, "building": 4, "parent": "materialkunde", "effect": 1.2, "lifts": ["teeloeffel", "suppenkelle", "hammer", "vorschlaghammer", "presslufthammer", "dynamit", "panzerfaust", "bagger"] },
     "muldenkipper": { "max": 8, "price": 110000000, "growth": 2.4, "building": 3, "parent": null, "effect": 2 }
   },
   "economy": {
@@ -108,9 +115,11 @@
   },
   "belt": { "share": 0.2, "gap": 0.8, "length": 3.8, "reach": 3, "reachPerLevel": 1.4, "height": 0.34, "pause": 0.4, "hop": 9, "speed": 3.2, "climb": 1.6, "rise": 0.9 },
   "barge": { "share": 0.7, "rate": 160, "most": 3, "every": 3, "speed": 2.4, "turn": 0.5, "reach": 30, "bulk": 5000, "winch": 0.2, "near": 9, "apart": 14, "pause": 0.5, "grabs": 3, "hop": 11, "deck": 1.5, "margin": 5, "rise": 6 },
-  "truck": { "share": 1, "rate": 5000, "most": 3, "every": 3, "speed": 6, "turn": 1.2, "reach": 31, "bulk": 50000, "pause": 0.5, "grabs": 3, "bed": 2.2, "hop": 14, "rise": 7, "near": 12, "brake": 5 },
+  "truck": { "share": 1, "rate": 5000, "most": 3, "every": 3, "speed": 6, "turn": 1.2, "reach": 31, "wide": 42, "bulk": 50000, "pause": 0.5, "grabs": 3, "bed": 2.2, "hop": 14, "rise": 7, "near": 12, "brake": 5, "patience": 3 },
   "resonance": { "hum": 0.13, "fade": 6, "radius": 20, "carry": 0.2, "carryPerLevel": 0.05, "touch": 1.5, "speed": 55, "blast": 0.5, "fall": 0.6, "audible": 0.15 },
   "tremor": { "radius": 11 },
+  "thrust": { "push": 0.3, "delay": 0.4, "worth": 0.2 },
+  "digger": { "damage": 60000, "share": 0.6, "most": 2, "every": 0.5, "each": 4, "speed": 2.4, "turn": 1.4, "stand": 4.4, "reach": 13, "chip": 0.5, "high": 4, "look": 0.5, "aim": 2.6 },
   "hose": { "share": 0.12, "pause": 0.07, "cone": 0.8, "speed": 14, "bulk": 1500, "bulkMost": 1.4 },
   "fuse": { "delay": 0.25, "ripple": 0.09 },
   "rocket": { "speed": 44, "drop": 1.5, "life": 2.5 },

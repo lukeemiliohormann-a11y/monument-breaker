@@ -1,13 +1,13 @@
 import balance from '../../src/data/balance.json';
-import type { Vec3 } from '../../src/sim/part';
-import { distance, nearestOnBox, sub } from '../../src/world/math';
+import { nearestOnPart, type Vec3 } from '../../src/sim/part';
+import { distance, sub } from '../../src/world/math';
 import type { ItemId, ToolId } from '../../src/sim/Economy';
 import { bestPurchase } from '../sim/forecast';
 import { Roads } from '../../src/world/Roads';
 import { IDLE, STEP, type Input, type Session } from '../../src/world/Session';
 
-/** Am Leuchtturm schlaegt er die Kerbe auf der Hafenseite */
-const PLAN = /^(stuetze-v[lm]-1|saeule-v[123]-0|sockel-(z-1[-.\d]+|ecke-?1-1)-0)$/;
+/** Am Leuchtturm schlaegt er die Kerbe auf der Hafenseite, am Kolosseum erst alle Pfeiler */
+const PLAN = /^(stuetze-v[lm]-1|saeule-v[123]-0|sockel-(z-1[-.\d]+|ecke-?1-1)-0|pfeiler-[abc]-\d+)$/;
 
 /** Spielt nur ueber Eingaben: laufen, zielen, schlagen. Kennt keine Abkuerzung. */
 export class Bot {
@@ -35,7 +35,7 @@ export class Bot {
   private readonly nz: number;
   constructor(private s: Session, private shops = true, private pool?: readonly ItemId[]) {
     this.roads = new Roads(s.site.half, 1.15, 2.2);
-    this.cell = s.site.half[1] > 60 ? 0.5 : 0.25;
+    this.cell = s.site.half[1] > 90 ? 0.75 : s.site.half[1] > 60 ? 0.5 : 0.25;
     [this.nx, this.nz] = s.site.half.map((h) => Math.ceil((2 * h) / this.cell));
   }
   private ix(x: number) { return Math.max(0, Math.min(this.nx - 1, Math.floor(x / this.cell + this.nx / 2))); }
@@ -83,7 +83,7 @@ export class Bot {
 
   private plan() {
     const { s, wheel } = this, L = s.loader!, now = s.sim.time, low = this.low();
-    const solid = [...s.sim.graph.parts.filter((p) => s.sim.graph.isStanding(p.id)).map((p) => ({ pos: p.pos, half: p.halfExtents })), ...s.site.props,
+    const solid = [...s.sim.graph.parts.filter((p) => s.sim.graph.isStanding(p.id)).map((p) => ({ pos: p.pos, half: p.halfExtents, yaw: p.yaw })), ...s.site.props,
       ...s.site.chutes.slice(0, s.chutes).map(([x, , z]) => ({ pos: [x, 0.75, z] as Vec3, half: s.site.chuteHalf }))];
     this.roads.build(solid);
     this.roads.flood(L.pos[0], L.pos[2]);
@@ -128,7 +128,7 @@ export class Bot {
     let look: Vec3 | null = null;
     if (this.goal === 'schlagen' && this.target >= 0) {
       const part = s.sim.graph.parts[this.target];
-      look = nearestOnBox(part.pos, part.halfExtents.map((h) => h * 0.7) as unknown as Vec3, s.player.eye());
+      look = nearestOnPart({ ...part, halfExtents: part.halfExtents.map((h) => Math.max(h * 0.7, h - 0.6)) as unknown as Vec3 }, s.player.eye());
       input.attack = distance(look, s.player.eye()) < balance.player.reach - 0.1;
     }
     if (this.climb && this.goal === 'fahren') { input.enter = true; this.climb = false; return input; }
@@ -233,7 +233,7 @@ export class Bot {
     }
     if (this.target < 0) { this.route = []; return; }
     const p = graph.parts[this.target];
-    const near = nearestOnBox(p.pos, p.halfExtents, eye);
+    const near = nearestOnPart(p, eye);
     if (distance(near, eye) < 1.9) { this.route = []; return; }
     const at = this.stand(p.pos[0], p.pos[2], this.beside(p));
     if (at) this.route = this.path(at.cell);
@@ -248,19 +248,20 @@ export class Bot {
   /** 1 = zu dicht an einer Wand, 2 = darin */
   private blocked() {
     const grid = new Uint8Array(this.nx * this.nz);
-    const mark = (pos: Vec3, half: Vec3) => {
+    const mark = (pos: Vec3, half: Vec3, yaw = 0) => {
       if (pos[1] - half[1] > balance.player.height || pos[1] + half[1] < 0.35) return;
-      const r = balance.player.radius + 0.08;
-      for (let i = this.ix(pos[0] - half[0] - r); i <= this.ix(pos[0] + half[0] + r); i++) {
-        for (let k = this.iz(pos[2] - half[2] - r); k <= this.iz(pos[2] + half[2] + r); k++) {
-          const dx = Math.max(0, Math.abs(this.cx(i) - pos[0]) - half[0]), dz = Math.max(0, Math.abs(this.cz(k) - pos[2]) - half[2]);
-          const gap = Math.hypot(dx, dz), c = i * this.nz + k;
-          if (gap < r) grid[c] = Math.max(grid[c], gap < balance.player.radius - 0.1 ? 2 : 1);
+      const r = balance.player.radius + 0.08, c = Math.cos(yaw), s = Math.sin(yaw), wx = Math.abs(half[0] * c) + Math.abs(half[2] * s), wz = Math.abs(half[0] * s) + Math.abs(half[2] * c);
+      for (let i = this.ix(pos[0] - wx - r); i <= this.ix(pos[0] + wx + r); i++) {
+        for (let k = this.iz(pos[2] - wz - r); k <= this.iz(pos[2] + wz + r); k++) {
+          const px = this.cx(i) - pos[0], pz = this.cz(k) - pos[2];
+          const dx = Math.max(0, Math.abs(px * c - pz * s) - half[0]), dz = Math.max(0, Math.abs(px * s + pz * c) - half[2]);
+          const gap = Math.hypot(dx, dz), at = i * this.nz + k;
+          if (gap < r) grid[at] = Math.max(grid[at], gap < balance.player.radius - 0.1 ? 2 : 1);
         }
       }
     };
     const { graph } = this.s.sim;
-    for (const p of graph.parts) if (graph.isStanding(p.id)) mark(p.pos, p.halfExtents);
+    for (const p of graph.parts) if (graph.isStanding(p.id)) mark(p.pos, p.halfExtents, p.yaw);
     for (const p of this.s.site.props) mark(p.pos, p.half);
     for (const [x, , z] of this.s.site.chutes.slice(0, this.s.chutes)) mark([x, 0.75, z], this.s.site.chuteHalf);
     // Der abgestellte Radlader steht im Weg wie in `Session.obstacles`

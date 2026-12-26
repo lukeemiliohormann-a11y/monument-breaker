@@ -4,6 +4,7 @@ import type { Material } from '../sim/part';
 import type { StructuralPart } from '../sim/statics/StructuralGraph';
 import type { Piece as DebrisPiece } from '../world/PhysicsWorld';
 import type { Session } from '../world/Session';
+import { Arches } from './Arches';
 import { BlockMesh, columnGeometry, createBlockMaterial } from './blockMaterial';
 import { crystal, signed, TRIFLES } from './conservatory';
 import { createCrystal, createGlass, glazing, lay, type Slat } from './panes';
@@ -79,6 +80,7 @@ export class Blocks {
   /** Saeulentrommeln, stehend und im Fall */
   private columns: BlockMesh;
   private rubble: BlockMesh;
+  private arches: Arches;
   /** Durchsichtige Scheiben, nur an Bauwerken mit Glas */
   private glass: BlockMesh | null = null;
   private glazed = new Map<number, ReturnType<typeof glazing>>();
@@ -119,6 +121,7 @@ export class Blocks {
   private s = new THREE.Vector3();
   private axis = new THREE.Vector3();
   private turn = new THREE.Matrix4();
+  private body = new THREE.Matrix4();
   private pivot = new THREE.Vector3();
 
   constructor(private session: Session, private look: Look) {
@@ -143,9 +146,10 @@ export class Blocks {
       this.scrap.clippable();
       this.group.add(this.scrap.mesh);
     }
+    this.arches = new Arches(parts, plain);
     this.columns = look.finished ? this.clothe(parts, plain, drums) : new BlockMesh(drums, plain, true, columnGeometry());
     for (const p of parts) if (p.label && !FIGURES[p.label] && !this.dressed.has(p.id)) this.decor.set(p.id, glyph(p));
-    this.group.add(this.standing.mesh, this.columns.mesh, this.moving.mesh, this.rubble.mesh, ...[...this.shapes.values()].map((m) => m.mesh));
+    this.group.add(this.standing.mesh, this.columns.mesh, this.moving.mesh, this.rubble.mesh, ...[...this.shapes.values(), ...this.arches.meshes].map((m) => m.mesh));
   }
 
   private keep<T extends THREE.Material>(m: T) { this.materials.push(m); return m; }
@@ -223,7 +227,7 @@ export class Blocks {
     }
     if (p.bend) { this.slat(target, lay(p), x, y, z, tone, wound, alarm, seed); return; }
     if (figure) { for (const f of figure) this.block(target, this.base, x + f.x, y + f.y, z + f.z, f.w, f.h, f.d, tone, wound, alarm, seed, tint); return; }
-    this.block(p.round ? this.columns : target, this.base, x, y, z, 2 * half[0], 2 * half[1], 2 * half[2], tone, wound, alarm, seed, tint);
+    this.block(p.round ? this.columns : this.arches.mesh(p) ?? target, this.base, x, y, z, 2 * half[0], 2 * half[1], 2 * half[2], tone, wound, alarm, seed, tint);
   }
 
   /** Ein schraeg liegendes Stueck */
@@ -242,6 +246,7 @@ export class Blocks {
     this.columns.begin();
     this.glass?.begin();
     for (const m of this.shapes.values()) m.begin();
+    this.arches.begin();
     this.upright = 0;
     this.relay = RELAY;
     for (const p of graph.parts) {
@@ -257,6 +262,7 @@ export class Blocks {
         this.p.set(...p.pos).sub(this.pivot.set(...sag.pivot)).applyQuaternion(this.q).add(this.pivot);
         this.base.compose(this.p, this.q, this.s.set(1, 1, 1));
       }
+      if (p.yaw) this.base.multiply(this.turn.makeRotationY(p.yaw));
       if (cracking) {
         const k = 0.004 + 0.008 * (1 - p.crackTimer / balance.statics.crackSeconds);
         this.base.elements[12] += Math.sin(time * 91 + p.id) * k;
@@ -282,6 +288,13 @@ export class Blocks {
           this.loose(c, part, hash(b.id + c.part));
           continue;
         }
+        if (c.yaw) {
+          this.body.copy(this.base);
+          this.base.multiply(this.turn.makeRotationY(c.yaw).setPosition(...c.offset));
+          this.part(this.moving, part, 0, 0, 0, c.half, 0, 0, hash(b.id + c.part));
+          this.base.copy(this.body);
+          continue;
+        }
         this.part(this.moving, part, c.offset[0], c.offset[1], c.offset[2], c.half, 0, 0, hash(b.id + c.part));
         for (const d of this.decor.get(c.part) ?? []) {
           this.block(this.moving, this.base, c.offset[0] + d.x, c.offset[1] + d.y, c.offset[2] + d.z, d.w, d.h, d.d, 0.2, 0, 0, 0);
@@ -293,6 +306,7 @@ export class Blocks {
     this.columns.end();
     this.glass?.end();
     for (const m of this.shapes.values()) m.end();
+    this.arches.end();
 
     if (this.lies(alpha) && !this.restless) {
       this.rubble.resume(this.lying.rubble);

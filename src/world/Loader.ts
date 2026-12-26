@@ -6,7 +6,7 @@ import type { Chunk, Heaps } from './Heaps';
 
 const L = balance.loader;
 /** `part` nennt das Bauteil, das hier steht. Ohne ist es Gelaende. */
-export interface Block { pos: Vec3; half: Vec3; round?: boolean; part?: number }
+export interface Block { pos: Vec3; half: Vec3; round?: boolean; part?: number; yaw?: number }
 type Sold = (amount: number, gain: number, at: Vec3) => void;
 
 /** Der Radlader. Der Spieler faehrt ihn selbst: Haufen laden sich beim Ueberfahren auf, an der Rutsche kippt er von allein.
@@ -72,7 +72,8 @@ export class Loader {
     let struck: { part: number; at: Vec3 } | null = null, wall = false;
     for (const [ahead, r] of L.hull) for (const b of blocks) {
       if (b.pos[1] - b.half[1] > L.height || b.pos[1] + b.half[1] < L.step) continue;
-      const [x, , z] = this.spot(ahead), rx = x - b.pos[0], rz = z - b.pos[2];
+      const [x, , z] = this.spot(ahead), ex = x - b.pos[0], ez = z - b.pos[2], s = Math.sin(b.yaw ?? 0), q = Math.cos(b.yaw ?? 0);
+      const rx = ex * q - ez * s, rz = ex * s + ez * q;
       let dx: number, dz: number, gap: number;
       if (b.round) { const n = Math.hypot(rx, rz) || 1e-6; gap = n - b.half[0]; dx = rx / n; dz = rz / n; } else {
         const cx = Math.max(-b.half[0], Math.min(b.half[0], rx)), cz = Math.max(-b.half[2], Math.min(b.half[2], rz));
@@ -84,6 +85,7 @@ export class Loader {
         }
       }
       if (gap >= r) continue;
+      [dx, dz] = [dx * q + dz * s, dz * q - dx * s];
       this.pos = [this.pos[0] + dx * (r - gap), 0, this.pos[2] + dz * (r - gap)];
       const into = -(dx * hx + dz * hz) * Math.sign(this.speed);
       if (into < 0.5) continue;

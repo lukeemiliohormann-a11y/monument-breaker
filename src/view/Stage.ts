@@ -4,6 +4,7 @@ import type { PartKind, Vec3 } from '../sim/part';
 import type { Site } from '../world/site';
 import { BUILDERS } from '../sim/Simulation';
 import { veil } from './veil';
+import { Arches } from './Arches';
 import { BlockMesh, columnGeometry, createBlockMaterial } from './blockMaterial';
 import { FIGURES } from './decor';
 import { hash } from './Blocks';
@@ -292,11 +293,16 @@ export class Stage {
   /** Hinter dem Parktor wartet schon das naechste Bauwerk im Dunst */
   private outlook(next: BuildingId, z: number) {
     const parts = BUILDERS[next](), mat = this.keep(createBlockMaterial()), m = new THREE.Matrix4();
-    const cubes = this.keep(new BlockMesh(parts.length + 60, mat, false)), drums = this.keep(new BlockMesh(parts.length, mat, false, columnGeometry()));
+    const cubes = this.keep(new BlockMesh(parts.length + 60, mat, false)), drums = this.keep(new BlockMesh(parts.length, mat, false, columnGeometry())), arches = this.keep(new Arches(parts, mat, false));
     const { stone, patina } = this.look.colors, hue = (kind: PartKind) => (this.grounds ? new THREE.Color(kind === 'figur' ? patina : stone).multiplyScalar(kind === 'figur' ? 0.6 : 0.8 + TONE[kind] * 0.3) : TONE[kind]);
-    cubes.begin(); drums.begin();
-    const flat = new THREE.Vector3(0, 0, 1), q = new THREE.Quaternion();
-    parts.forEach(({ pos, halfExtents: h, kind, round, label, bend, material }, i) => {
+    cubes.begin(); drums.begin(); arches.begin();
+    const flat = new THREE.Vector3(0, 0, 1), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
+    parts.forEach((part, i) => {
+      const { pos, halfExtents: h, kind, round, label, bend, material, yaw } = part;
+      if (yaw !== undefined) {
+        (arches.mesh(part) ?? cubes).push(m.compose(new THREE.Vector3(pos[0], pos[1], pos[2] + z), q.setFromAxisAngle(up, yaw), new THREE.Vector3(2 * h[0], 2 * h[1], 2 * h[2])), hue(kind), 0, 0, hash(i));
+        return;
+      }
       if (bend || material === 'glas') {
         const p = { bend, label, halfExtents: h };
         for (const s of material === 'glas' && !round ? glazing(p).panes : [lay(p)]) cubes.push(m.compose(new THREE.Vector3(pos[0] + s.x, pos[1] + s.y, pos[2] + s.z + z), q.setFromAxisAngle(flat, s.turn), new THREE.Vector3(s.w, s.h, s.d)), material === 'glas' ? 0.9 : hue(kind), 0, 0, hash(i));
@@ -306,8 +312,8 @@ export class Stage {
         (round ? drums : cubes).push(m.makeScale(f.w, f.h, f.d).setPosition(pos[0] + f.x, pos[1] + f.y, pos[2] + f.z + z), hue(kind), 0, 0, hash(i));
       }
     });
-    cubes.end(); drums.end();
-    this.scene.add(cubes.mesh, drums.mesh);
+    cubes.end(); drums.end(); arches.end();
+    this.scene.add(cubes.mesh, drums.mesh, ...arches.meshes.map((a) => a.mesh));
   }
 
   /** Eiffelturm, 330 m hoch, als Silhouette aus Streben im Dunst */

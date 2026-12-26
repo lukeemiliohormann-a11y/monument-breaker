@@ -82,7 +82,9 @@ export class Labels {
       const p = hot[i];
       m.visible = !!p;
       if (!p) return;
-      m.position.set(p.pos[0] + Math.sign(p.pos[0]) * 0.28, p.shaft ? 1.7 : p.pos[1], p.pos[2] + Math.sign(p.pos[2]) * (p.halfExtents[2] + 0.05));
+      const out = p.halfExtents[2] + 0.12;
+      if (p.yaw !== undefined) m.position.set(p.pos[0] + Math.sin(p.yaw) * out, 1.7, p.pos[2] + Math.cos(p.yaw) * out);
+      else m.position.set(p.pos[0] + Math.sign(p.pos[0]) * 0.28, p.shaft ? 1.7 : p.pos[1], p.pos[2] + Math.sign(p.pos[2]) * (p.halfExtents[2] + 0.05));
       m.scale.setScalar(0.4 + Math.sin(time * (p.state === 'cracking' ? 30 : 6)) * 0.035);
     });
   }

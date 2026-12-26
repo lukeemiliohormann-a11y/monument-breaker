@@ -33,6 +33,10 @@ export type WorldEvent =
       /** Nachbeben, Streubombe oder Wurf eines Lehrlings: kleiner als der eigentliche Knall */
       echo: boolean }
   /** Erschuetterung, die Nachbarteile trifft */
+  /** Der Meissel eines Abbruchbaggers trifft */
+  | { type: 'chisel'; part: number; pos: Vec3 }
+  /** Ein Pfeiler am Ring bekommt den Schub der Boegen nur noch von einer Seite */
+  | { type: 'thrust'; part: number; pos: Vec3 }
   | { type: 'wave'; pos: Vec3; radius: number }
   /** Der Radlader faehrt gegen etwas. `part` ist -1, wenn es nicht zum Bauwerk gehoert. */
   | { type: 'ram'; pos: Vec3; force: number; part: number }

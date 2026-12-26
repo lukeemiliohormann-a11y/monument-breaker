@@ -1,7 +1,8 @@
-import type { Vec3 } from '../sim/part';
+import { reachOf, type Vec3 } from '../sim/part';
 
-const CELL = 0.5;
-export interface Box { pos: Vec3; half: Vec3 }
+/** Kantenlaenge einer Zelle. Sehr weites Gelaende kommt mit groeberen aus. */
+const CELL = 0.5, WIDE = 0.75;
+export interface Box { pos: Vec3; half: Vec3; yaw?: number }
 
 /** Befahrbarer Boden als Raster. Eine Flut vom Fahrzeug aus sagt, was es erreicht und auf welchem Weg. */
 export class Roads {
@@ -11,29 +12,33 @@ export class Roads {
   private steps: Int32Array;
   private queue: Int32Array;
 
+  private readonly cell: number;
+
   constructor([hx, hz]: readonly [number, number], private radius: number, private height: number) {
-    this.nx = Math.ceil((2 * hx) / CELL);
-    this.nz = Math.ceil((2 * hz) / CELL);
+    this.cell = hx > 115 ? WIDE : CELL;
+    this.nx = Math.ceil((2 * hx) / this.cell);
+    this.nz = Math.ceil((2 * hz) / this.cell);
     const n = this.nx * this.nz;
     this.closed = new Uint8Array(n);
     this.steps = new Int32Array(n).fill(-1);
     this.queue = new Int32Array(n);
   }
 
-  private ix(x: number) { return Math.max(0, Math.min(this.nx - 1, Math.floor(x / CELL + this.nx / 2))); }
-  private iz(z: number) { return Math.max(0, Math.min(this.nz - 1, Math.floor(z / CELL + this.nz / 2))); }
-  private at(c: number): [number, number] { return [(Math.floor(c / this.nz) - this.nx / 2 + 0.5) * CELL, ((c % this.nz) - this.nz / 2 + 0.5) * CELL]; }
+  private ix(x: number) { return Math.max(0, Math.min(this.nx - 1, Math.floor(x / this.cell + this.nx / 2))); }
+  private iz(z: number) { return Math.max(0, Math.min(this.nz - 1, Math.floor(z / this.cell + this.nz / 2))); }
+  private at(c: number): [number, number] { return [(Math.floor(c / this.nz) - this.nx / 2 + 0.5) * this.cell, ((c % this.nz) - this.nz / 2 + 0.5) * this.cell]; }
   open(x: number, z: number) { return !this.closed[this.ix(x) * this.nz + this.iz(z)]; }
 
   /** Traegt alles ein, was im Weg steht */
   build(boxes: Iterable<Box>) {
     this.closed.fill(0);
     const r = this.radius;
-    for (const { pos, half } of boxes) {
+    for (const { pos, half, yaw } of boxes) {
       if (pos[1] - half[1] > this.height || pos[1] + half[1] < 0.15) continue;
-      for (let i = this.ix(pos[0] - half[0] - r); i <= this.ix(pos[0] + half[0] + r); i++) for (let k = this.iz(pos[2] - half[2] - r); k <= this.iz(pos[2] + half[2] + r); k++) {
-        const c = i * this.nz + k, [x, z] = this.at(c);
-        const dx = Math.max(0, Math.abs(x - pos[0]) - half[0]), dz = Math.max(0, Math.abs(z - pos[2]) - half[2]);
+      const [w, , d] = reachOf({ halfExtents: half, yaw }), s = Math.sin(yaw ?? 0), q = Math.cos(yaw ?? 0);
+      for (let i = this.ix(pos[0] - w - r); i <= this.ix(pos[0] + w + r); i++) for (let k = this.iz(pos[2] - d - r); k <= this.iz(pos[2] + d + r); k++) {
+        const c = i * this.nz + k, [x, z] = this.at(c), u = x - pos[0], v = z - pos[2];
+        const dx = Math.max(0, Math.abs(u * q - v * s) - half[0]), dz = Math.max(0, Math.abs(u * s + v * q) - half[2]);
         if (Math.hypot(dx, dz) < r) this.closed[c] = 1;
       }
     }
@@ -63,14 +68,14 @@ export class Roads {
     let best: { cell: number; way: number } | null = null;
     for (let i = this.ix(x - radius); i <= this.ix(x + radius); i++) for (let k = this.iz(z - radius); k <= this.iz(z + radius); k++) {
       const c = i * this.nz + k, s = this.steps[c], [cx, cz] = this.at(c);
-      if (s < 0 || this.closed[c] || Math.hypot(cx - x, cz - z) > radius || (best && best.way <= s * CELL)) continue;
-      best = { cell: c, way: s * CELL };
+      if (s < 0 || this.closed[c] || Math.hypot(cx - x, cz - z) > radius || (best && best.way <= s * this.cell)) continue;
+      best = { cell: c, way: s * this.cell };
     }
     return best;
   }
 
   private clear(ax: number, az: number, bx: number, bz: number) {
-    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / (CELL * 0.4));
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / (this.cell * 0.4));
     for (let i = 1; i <= n; i++) if (!this.open(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)) return false;
     return true;
   }

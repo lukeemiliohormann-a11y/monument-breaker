@@ -162,7 +162,7 @@ async function main(splash: Splash, settings: Settings) {
     if (controls.active && !travelling && briefed !== session) {
       briefed = session;
       const { building } = session.sim;
-      if ((building === 'leuchtturm' || building === 'kristallpalast') && session.sim.time < 2) hud.radio(t(`${building}_brief`), 0);
+      if ((building === 'leuchtturm' || building === 'kristallpalast' || building === 'kolosseum') && session.sim.time < 2) hud.radio(t(`${building}_brief`), 0);
     }
     // Vor dem ersten Klick und in der Pause steht die Welt still
     if (!travelling && (controls.active || view.filming)) {

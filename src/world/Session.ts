@@ -1,19 +1,21 @@
 import balance from '../data/balance.json';
 import { Economy, type BuildingId, type ItemId, type ToolId } from '../sim/Economy';
-import type { Vec3 } from '../sim/part';
+import { nearestOnPart, within, type Vec3 } from '../sim/part';
 import { SAVE_VERSION, type SaveGame } from '../sim/save';
 import { Resonance } from '../sim/Resonance';
 import { Simulation } from '../sim/Simulation';
+import { Thrust } from '../sim/Thrust';
 import { Crew } from './Crew';
 import { Arsenal } from './Arsenal';
 import { Barges } from './Barges';
+import { Diggers } from './Diggers';
 import { Trucks } from './Trucks';
 import { beltOf } from './belts';
 import type { WorldEvent } from './events';
 import { Loader, type Block } from './Loader';
 import { Fleet } from './Fleet';
 import { Heaps } from './Heaps';
-import { add, distance, nearestOnBox, rotate, scale, sub } from './math';
+import { add, distance, rotate, scale, sub } from './math';
 import { PhysicsWorld, type PhysicsOutput } from './PhysicsWorld';
 import { Player } from './Player';
 import { SITES, type Site } from './site';
@@ -42,8 +44,11 @@ export class Session {
   readonly arsenal: Arsenal;
   private readonly fleetAtSea: Barges;
   private readonly haulers: Trucks;
+  private readonly chisels: Diggers;
   /** Wie stark das Glas gerade schwingt */
   readonly resonance: Resonance;
+  /** Schub der Boegen auf die Nachbarn eines gefallenen Streifens */
+  readonly thrust: Thrust;
   readonly site: Site;
   /** Steht da, sobald er gekauft ist */
   loader: Loader | null = null;
@@ -85,7 +90,9 @@ export class Session {
     this.heaps = new Heaps(this.sim, this.physics, this.site.half);
     this.fleetAtSea = new Barges(this.heaps, this.site);
     this.haulers = new Trucks(this.heaps, this.site);
+    this.chisels = new Diggers(this.sim.graph);
     this.resonance = new Resonance(this.sim.graph);
+    this.thrust = new Thrust(this.sim.graph);
     this.view.yaw = this.site.yaw ?? 0;
     this.crew = new Crew(this.sim, this.site.crew);
     this.arsenal = new Arsenal(this.sim.economy, this.physics);
@@ -107,13 +114,14 @@ export class Session {
 
   get barges() { return this.fleetAtSea.list; }
   get trucks() { return this.haulers.list; }
+  get diggers() { return this.chisels.list; }
 
   private raised() { return this.site.chutes.slice(0, this.chutes); }
   belts() { const level = this.sim.economy.levels.foerderband; return level ? this.raised().map((c) => beltOf(c, level)) : []; }
   /** Alles, woran ein Roboter nicht vorbeikommt */
   private *obstacles(loader = true): Generator<Block> {
     if (loader && this.loader && !this.driving) yield { pos: add(this.loader.pos, [0, 1, 0]), half: [1.4, 1, 1.4] };
-    for (const p of this.sim.graph.parts) if (this.sim.graph.isStanding(p.id)) yield { pos: p.pos, half: p.halfExtents, round: p.round, part: p.id };
+    for (const p of this.sim.graph.parts) if (this.sim.graph.isStanding(p.id)) yield { pos: p.pos, half: p.halfExtents, round: p.round, part: p.id, yaw: p.yaw };
     yield* this.site.props;
     for (const c of this.raised()) yield { pos: add(c, [0, this.site.chuteHalf[1], 0]), half: this.site.chuteHalf };
   }
@@ -165,13 +173,16 @@ export class Session {
     this.aftershocks(out);
     this.crew.step(STEP, this.crewTempo(), (part, damage) => this.crewHit(part, damage, out));
     this.throwCharges(out);
+    this.chisels.step(STEP, sim.economy.diggers(), (part, seconds, from) => this.chisel(part, seconds, from, out));
     this.drive(input, out);
     this.shake(out);
     this.sing(out);
+    this.press(out);
     const statics = sim.step(STEP);
     for (const id of statics.crackStarted) this.events.push({ type: 'crack', part: id, pos: sim.graph.parts[id].pos });
     for (const b of statics.broken) this.rubble(b.id, b.rest, out, 0.9, this.fall(b.rest));
     for (const c of statics.clusters) {
+      this.thrust.fell(c.parts);
       const substance = c.parts.reduce((a, id) => a + sim.substanceOf(id), 0);
       const chain = this.fall(substance);
       const roof = c.parts.some((id) => sim.graph.parts[id].unit !== null);
@@ -239,7 +250,7 @@ export class Session {
     const p = this.sim.graph.parts[id];
     this.fleet.changed();
     this.physics.removePart(id);
-    const piece = { offset: [0, 0, 0] as Vec3, half: p.halfExtents, substance, material: p.material, part: id, round: p.round, fill: p.fill };
+    const piece = { offset: [0, 0, 0] as Vec3, half: p.halfExtents, substance, material: p.material, part: id, round: p.round, fill: p.fill, yaw: p.yaw };
     this.physics.scatter([piece], p.pos, [0, 0, 0, 1], push, [0, 0, 0], chain, burst, out);
     this.shocks.push({ pos: p.pos, substance, skip: id });
     if (p.material === 'glas') this.events.push({ type: 'shatter', part: id, pos: p.pos, half: p.halfExtents });
@@ -255,7 +266,7 @@ export class Session {
     if (!strength) return;
     for (const w of waves) {
       const near = sim.graph.parts.filter((p) => p.id !== w.skip && sim.graph.isStanding(p.id)
-        && distance(nearestOnBox(p.pos, p.halfExtents, w.pos), w.pos) < balance.collapse.chainRadius);
+        && distance(nearestOnPart(p, w.pos), w.pos) < balance.collapse.chainRadius);
       for (const p of near) {
         const r = sim.hurt(p.id, (strength * w.substance * sim.def.hardness) / near.length);
         if (!r) continue;
@@ -275,6 +286,18 @@ export class Session {
     this.heaps.recheck();
   }
 
+  /** Bogenschub: Der Nachbar des gefallenen Streifens wird zur Luecke gedrueckt */
+  private press(out: PhysicsOutput) {
+    const { sim } = this;
+    for (const { part, share } of this.thrust.step(STEP, sim.economy.archPush())) {
+      const p = sim.graph.parts[part], yaw = p.yaw ?? 0, front = p.halfExtents[2] + 0.3;
+      // Vor der Wand, sonst bliebe der Schutt auf dem Pfeiler unter dem Bogen haengen
+      const pos: Vec3 = add(p.pos, [Math.sin(yaw) * front, p.halfExtents[1] * 0.4, Math.cos(yaw) * front]);
+      this.events.push({ type: 'thrust', part, pos });
+      if (this.wound(part, p.maxHp * share, pos, out, 0.6)?.broke) this.heaps.recheck();
+    }
+  }
+
   /** Schlaegt ein Verband auf, bebt das Glas. Mit Schwerem Aufprall leiden auch die Stuetzen in der Naehe. */
   private tremble(events: WorldEvent[], out: PhysicsOutput) {
     const { sim } = this, level = sim.economy.levels.schwerer_aufprall;
@@ -283,8 +306,8 @@ export class Session {
       this.resonance.ring(e.pos, R.fall);
       if (!level) continue;
       const near = sim.graph.parts.filter((p) => p.row !== null && sim.graph.isStanding(p.id)
-        && distance(nearestOnBox(p.pos, p.halfExtents, e.pos), e.pos) < balance.tremor.radius);
-      for (const p of near) this.wound(p.id, (balance.nodes.schwerer_aufprall.effect * level * e.substance * sim.def.hardness) / near.length, nearestOnBox(p.pos, p.halfExtents, e.pos), out, 0.8);
+        && distance(nearestOnPart(p, e.pos), e.pos) < balance.tremor.radius);
+      for (const p of near) this.wound(p.id, (balance.nodes.schwerer_aufprall.effect * level * e.substance * sim.def.hardness) / near.length, nearestOnPart(p, e.pos), out, 0.8);
       if (near.length) this.heaps.recheck();
     }
   }
@@ -294,7 +317,7 @@ export class Session {
   /** Freier Platz neben dem Fahrzeug, links zuerst */
   private exitSpot(): Vec3 {
     const loader = this.loader!, blocks = [...this.obstacles(false)];
-    const free = (p: Vec3) => blocks.every((b) => b.pos[1] - b.half[1] > balance.player.height || distance(nearestOnBox(b.pos, b.half, [p[0], b.pos[1], p[2]]), [p[0], b.pos[1], p[2]]) > balance.player.radius + 0.1);
+    const free = (p: Vec3) => blocks.every((b) => b.pos[1] - b.half[1] > balance.player.height || distance(nearestOnPart({ ...b, halfExtents: b.half }, [p[0], b.pos[1], p[2]]), [p[0], b.pos[1], p[2]]) > balance.player.radius + 0.1);
     const spots = ([[-0.3, 1.8], [-0.3, -1.8], [-3, 0], [1, 1.9], [1, -1.9], [-2.6, 1.6], [-2.6, -1.6]] as const).map(([a, b]) => loader.spot(a, b));
     return spots.find(free) ?? spots[0];
   }
@@ -360,8 +383,8 @@ export class Session {
     const { graph } = this.sim;
     let any = false;
     for (const p of graph.parts) {
-      if (p.id === skip || !graph.isStanding(p.id) || (gentle && !graph.isFree(p.id))) continue;
-      const pos = nearestOnBox(p.pos, p.halfExtents, at), d = distance(pos, at);
+      if (p.id === skip || !within(p, at, radius) || !graph.isStanding(p.id) || (gentle && !graph.isFree(p.id))) continue;
+      const pos = nearestOnPart(p, at), d = distance(pos, at);
       if (d >= radius) continue;
       const r = this.wound(p.id, damage * (1 - (0.5 * d) / radius), pos, out, 0.8);
       any ||= !!r?.broke;
@@ -429,7 +452,7 @@ export class Session {
     }
     if (!echo && tool === 'panzerfaust' && economy.levels.sprengmeister) this.arsenal.ignite(this.events, { at, radius: T.sprengmeister.radius });
     const { chance, factor } = economy.crit(), crit = chance > 0 && sim.rng() < chance;
-    const near = graph.parts.filter((p) => graph.isStanding(p.id)).map((p) => ({ p, pos: nearestOnBox(p.pos, p.halfExtents, at) }))
+    const near = graph.parts.filter((p) => graph.isStanding(p.id)).map((p) => ({ p, pos: nearestOnPart(p, at) }))
       .map((n) => ({ ...n, d: distance(n.pos, at) })).filter((n) => n.d < spec.radius).sort((a, b) => a.d - b.d);
     let most = 0;
     for (const [i, { p, pos, d }] of near.entries()) {
@@ -463,6 +486,14 @@ export class Session {
     }
   }
 
+  /** Ein Schlag des Baggers. Wer noch etwas traegt, bekommt hoechstens so viel ab, dass er stehen bleibt. */
+  private chisel(id: number, seconds: number, from: Vec3, out: PhysicsOutput) {
+    const { graph, economy } = this.sim, p = graph.parts[id], left = graph.isBare(id) || !p.row ? Infinity : p.hp - p.maxHp * balance.digger.chip;
+    const at = nearestOnPart(p, [from[0], Math.min(p.pos[1], balance.digger.aim), from[2]]);
+    if (this.wound(id, Math.min(left, economy.diggerDamage() * seconds), at, out, 0.6)?.broke) this.heaps.recheck();
+    this.events.push({ type: 'chisel', part: id, pos: at });
+  }
+
   private attack(input: Input, out: PhysicsOutput) {
     const { sim } = this;
     const { graph, economy } = sim;
@@ -473,7 +504,7 @@ export class Session {
     const aim = this.physics.aim(this.player.eye(), dir, balance.player.reach);
     let part = aim?.part ?? -1;
     if (aim && spec.seekRadius > 0) {
-      const near = graph.parts.filter((p) => graph.isStanding(p.id) && distance(nearestOnBox(p.pos, p.halfExtents, aim.pos), aim.pos) < spec.seekRadius);
+      const near = graph.parts.filter((p) => graph.isStanding(p.id) && distance(nearestOnPart(p, aim.pos), aim.pos) < spec.seekRadius);
       part = sim.pick(aim.part, near.map((p) => p.id));
     }
     this.target = part < 0 ? null : { part, weak: graph.isWeak(part) };
@@ -518,7 +549,7 @@ export class Session {
     const r = sim.strike(part, power * this.frail(part, tool) * (spoon && bearing && economy.trait('meister_teeloeffel', 1) ? T.teeloeffel.bearing : 1) * (M && loaded && economy.trait(M, 1) ? T.hammer.charge : 1));
     if (!r) return;
     const p = graph.parts[part];
-    const pos = nearestOnBox(p.pos, p.halfExtents, aim.pos);
+    const pos = nearestOnPart(p, aim.pos);
     this.events.push({ type: 'hit', part, pos, normal: aim.normal, material: p.material, damage: r.damage, substance: r.substance, weak, crit: r.crit, power, tool });
     this.resonance.ring(pos, R.hum * interval * power);
     if (r.cracked) this.events.push({ type: 'cracked', part, pos, material: p.material });
@@ -543,8 +574,9 @@ export class Session {
     }
     if (tool === 'presslufthammer' && economy.trait('meister_presslufthammer', 2)) {
       // Der Meissel kommt hinten wieder heraus und trifft das naechste Teil
+      const near = graph.parts.filter((p) => p.id !== part && within(p, pos, T.presslufthammer.depth + 0.1));
       for (let d = 0.3; d <= T.presslufthammer.depth; d += 0.3) {
-        const at = add(pos, scale(dir, d)), next = graph.parts.find((p) => p.id !== part && graph.isStanding(p.id) && distance(nearestOnBox(p.pos, p.halfExtents, at), at) < 0.05);
+        const at = add(pos, scale(dir, d)), next = near.find((p) => within(p, at, 0.05) && graph.isStanding(p.id) && distance(nearestOnPart(p, at), at) < 0.05);
         if (!next) continue;
         if (this.wound(next.id, damage * T.presslufthammer.through, at, out, 0.6)?.broke) this.heaps.recheck();
         return;

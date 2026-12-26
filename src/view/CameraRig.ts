@@ -43,6 +43,14 @@ export class CameraRig {
       pos: new THREE.Vector3(focus[0] + Math.sin(a) * r, 1.2 + focus[1] * 0.3, focus[2] + Math.cos(a) * r), look: new THREE.Vector3(focus[0], focus[1] * 0.48, focus[2]),
     };
   }
+  /** Ein Streifen aus einem runden Bau: von aussen schraeg an der Wand entlang, damit die Welle ins Bild laeuft */
+  startRing([x, , z]: Vec3) {
+    const l = Math.hypot(x, z) || 1, ox = x / l, oz = z / l, side = (this.eye.x - x) * oz - (this.eye.z - z) * ox >= 0 ? 1 : -1;
+    this.film = {
+      from: this.clock, end: Infinity,
+      pos: new THREE.Vector3(x + ox * 36 + oz * side * 30, 7, z + oz * 36 - ox * side * 30), look: new THREE.Vector3(x, 17, z),
+    };
+  }
   /** Ein fallender Turm: weit von der Seite, damit er vom Fuss bis zur Spitze ins Bild passt. `dir` ist seine Fallrichtung. */
   startFall([x, z]: readonly [number, number], [a, b]: readonly [number, number], height: number) {
     const side = (this.eye.x - x) * b - (this.eye.z - z) * a >= 0 ? 1 : -1, on = height * 0.38, out = height * 1.08;

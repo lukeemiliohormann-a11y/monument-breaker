@@ -19,7 +19,8 @@ const ROWS: Row[] = [
 /** Blatt Baustelle: Bauwerk, Mannschaft und schweres Geraet */
 const YARD: Row[] = [
   ['rowSite', ['statikblick', 'kettenreaktion', 'fallrichtung', 'erster_lehrling', 'eingespielt', 'werkstatt_niveau']],
-  ['rowYard', ['muldenkipper', 'hydraulik', 'grosse_schaufel', 'abbruchroboter']],
+  ['rowYard', ['muldenkipper', 'hydraulik', 'grosse_schaufel', 'fuhrpark', 'abbruchroboter', 'bagger']],
+  ['rowArena', ['bogenschub', 'spolien', 'diamantmeissel']],
 ];
 /** Blatt Taktiken: oben die Meisterschaften, nach Taktik gruppiert */
 const SCHOOLS: [TextKey, readonly NodeId[]][] = [

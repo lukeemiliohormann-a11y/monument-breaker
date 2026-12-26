@@ -12,6 +12,10 @@ Ein Browserspiel in Ich-Sicht: Trage berühmte Bauwerke mit einem Teelöffel ab,
 | --- | --- | --- |
 | ![Kassenhaus](docs/bilder/kassenhaus.jpg) | ![Leuchtturm](docs/bilder/leuchtturm.jpg) | ![Kristallpalast](docs/bilder/kristallpalast.jpg) |
 
+| Kolosseum, Rom (noch in Grau) |
+| --- |
+| ![Kolosseum](docs/bilder/kolosseum.jpg) |
+
 ## Was du brauchst
 
 Einen Computer mit Maus und Tastatur und einen aktuellen Browser mit WebGL 2. Beim ersten Start werden rund 15 MB geladen. Der Spielstand liegt nur in deinem Browser, in den Einstellungen kannst du ihn sichern.

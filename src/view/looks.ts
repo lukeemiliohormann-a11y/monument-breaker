@@ -111,4 +111,4 @@ export const MAYDAY: Look = {
 export const wide = (look: Look): Look => ({ ...look, fog: [60, 440], shadow: { ...look.shadow, half: 21, down: 16, up: 27, far: 62 } });
 
 /** Ein neues Aussehen kommt erst nach der Freigabe hier hinein. Bis dahin zeigt es nur eine Vorschau in `src/probe.ts`. */
-export const LOOKS: Record<BuildingId, Look> = { kassenhaus: MORNING_PHOTO, brandenburger_tor: EVENING_PHOTO, leuchtturm: GREY, kristallpalast: MAYDAY };
+export const LOOKS: Record<BuildingId, Look> = { kassenhaus: MORNING_PHOTO, brandenburger_tor: EVENING_PHOTO, leuchtturm: GREY, kristallpalast: MAYDAY, kolosseum: GREY };

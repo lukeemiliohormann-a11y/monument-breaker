@@ -26,8 +26,8 @@ export interface Site {
   yaw?: number;
   /** Flaches Hafenbecken: alles jenseits dieser Kante */
   basin?: { edge: number };
-  /** Halbe Breite und Tiefe des Rings, auf dem die Muldenkipper fahren */
-  ring?: { x: number; z: number };
+  /** Halbe Breite und Tiefe des Rings, auf dem die Muldenkipper fahren. `inner` ist eine zweite Strecke im Bau. */
+  ring?: { x: number; z: number; round?: boolean; inner?: { x: number; z: number; round?: boolean } };
   /** Seitenfluegel als ferne Kulisse, links und rechts von `from` bis `to` */
   wings?: { from: number; to: number };
 }
@@ -86,10 +86,20 @@ export const SITES: Record<BuildingId, Site> = {
     spawn: [0, 0, 92], crew: [22, 0, 74], loader: { pos: [12, 0, 84], yaw: Math.PI }, chuteHalf, half: [52, 100], plaza: [40, 88],
     chutes: [[8, 0, 68], [-8, 0, 68], [21.5, 0, 24], [-21.5, 0, 24], [21.5, 0, -24], [-21.5, 0, -24]],
     lapse: { eye: [-46, 30, 96], look: [0, 14, 20] },
-    span: 18.3, exit: null, ring: { x: 27, z: 74 }, wings: { from: 58, to: 281 },
+    span: 18.3, exit: { z: -100, next: 'kolosseum', far: 240 }, ring: { x: 27, z: 74 }, wings: { from: 58, to: 281 },
     props: [
       elm(-4.5, -33), elm(4.5, -45), elm(4, 36),
       ...[-34, 34].flatMap((x) => [post(x, 84), post(x, 40), post(x, 0), post(x, -40)]), ...[-34, 34].flatMap((x) => [bench(x, 60, 'z'), bench(x, 20, 'z')]), ...fence(52, 100, -100),
+    ],
+  },
+  // Die lange Achse liegt quer, der Haupteingang vorn fuehrt durch zwei Raenge bis in die Arena
+  kolosseum: {
+    spawn: [0, 0, 96], crew: [12, 0, 90], loader: { pos: [9, 0, 95], yaw: Math.PI }, chuteHalf, half: [118, 102], plaza: [111, 95],
+    chutes: [[7, 0, 84.5], [-7, 0, 84.5], [0, 0, 14], [100, 0, 6], [-100, 0, 6], [0, 0, -84.5]],
+    lapse: { eye: [-96, 46, 98], look: [0, 12, 0] },
+    span: 94, exit: null, ring: { x: 106, z: 90, round: true, inner: { x: 32, z: 16, round: true } },
+    props: [
+      ...[-1, 1].flatMap((x) => [-1, 1].flatMap((z) => [post(x * 40, z * 98), post(x * 80, z * 90), post(x * 112, z * 40), bench(x * 60, z * 96, 'x')])), ...fence(118, 102, -102),
     ],
   },
 };

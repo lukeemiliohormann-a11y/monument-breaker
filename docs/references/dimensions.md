@@ -28,10 +28,22 @@
 | Kristallpalast | Scheiben | 49 × 10 Zoll (1,24 × 0,25 m) | Berlyn & Fowler |
 | Kristallpalast | Boden | Bretter mit einem halben Zoll Fuge | Berlyn & Fowler |
 | Kristallpalast | Bäume im Hyde Park, Wetter, Rasen um die Ulmen | frei gewählt | **Annahme** |
+| Kolosseum | Grundriss, Höhe | 188 × 156 m, 48,5 m, Arena 86 × 54 m | Platner. Structurae nennt 188,1 m, 50,1 m und 87 × 55 m |
+| Kolosseum | Bögen der Außenwand | 80 je Geschoss, 4,20 m breit, 7,05 / 6,45 / 6,40 m hoch | Platner |
+| Kolosseum | Pfeiler außen | 2,40 m breit, 2,70 m tief | Platner |
+| Kolosseum | Umgänge | zweite Pfeilerreihe 5,80 m innerhalb der ersten, die dritte 4,50 m weiter | Platner |
+| Kolosseum | Oberkanten der Geschosse | 10,5 / 22 / 33,45 / 48,5 m | abgeleitet aus den Höhen von Bögen, Gebälk und Attiken bei Platner |
+| Kolosseum | Eingänge | vier an den Achsen, im Spiel bis zur Arena offen | Platner nennt vier Haupteingänge. Dass sie ganz frei bleiben, ist für das Spiel gewählt |
+| Kolosseum | Dicke der inneren Pfeiler und Gewölbe, Höhe und Neigung der Ränge | rund 29° | **Annahme** |
+| Kolosseum | Keilwände, untere Ränge | 40 Wände statt 80, die unteren Ränge massiv, Gänge unter der Arena fehlen | vereinfacht |
+| Kolosseum | Fehlen zwei Pfeiler nebeneinander, fällt ein senkrechter Streifen | je Streifen zwei Bögen | Studie bei Springer, gelesen nur in der Zusammenfassung der Suche |
+| Kolosseum | Welle durch den ganzen Ring | Bogenschub wirft angeschlagene Nachbarn um | **Spielregel**. Belegt ist, dass der Schub die Außenwand bewegt hat und seit etwa 1820 ein Strebepfeiler die Bögen stützt |
 | Eiffelturm (Silhouette) | Höhe | 330 m, etwa 800 m entfernt | Auftrag |
 
 Quellen zum Leuchtturm: [Wikipedia englisch](https://en.wikipedia.org/wiki/Lighthouse_of_Alexandria), [Wikipedia deutsch](https://de.wikipedia.org/wiki/Pharos_von_Alexandria), [Odyssey Traveller](https://www.odysseytraveller.com/articles/pharos-of-alexandria/), [Atlas Anatolia](https://atlasanatolia.com/stories/lighthouse-of-alexandria-archaeology). Nicht belegt sind Zahl und Größe der Fenster und die Höhe des Eingangs. Der 6 m hohe Sockel aus Pfeilern ist eine Spielregel: Daran setzt der Spieler die Kerbe.
 
 Quellen zum Kristallpalast: [Berlyn & Fowler, The Crystal Palace, 1851](https://gutenberg.org/cache/epub/44192/pg44192-images.html), [Victorian Web](https://victorianweb.org/victorian/history/1851/wenham.html). Im Spiel steht das Querschiff mit je einem Seitenschiff links und rechts frei, die Längsflügel sind schon abgetrennt. Die oft genannten 168 Fuß Höhe gehören vermutlich zum späteren Bau in Sydenham.
+
+Quellen zum Kolosseum: [Platner, Amphitheatrum Flavium](https://penelope.uchicago.edu/Thayer/E/Gazetteer/Places/Europe/Italy/Lazio/Roma/Rome/_Texts/PLATOP*/Amphitheatrum_Flavium.html), [the-colosseum.net, Zahlen](https://the-colosseum.net/wp/en/numbers/) und [Neuzeit](https://the-colosseum.net/wp/en/modern-times/), [Structurae](https://structurae.net/en/structures/colosseum), [Studie bei Springer](https://rd.springer.com/chapter/10.1007/978-3-319-24569-0_8).
 
 Kassenhaus im Spiel: 4,8 × 3,6 m Stützenraster, Stützen 0,6 × 0,6 × 4 m, Dach ab 4 m, Schild bis 6 m.

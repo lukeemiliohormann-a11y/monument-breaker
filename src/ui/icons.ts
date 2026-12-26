@@ -52,6 +52,11 @@ const PATHS: Partial<Record<ItemId, string>> = {
   schwerer_aufprall: 'M14 4h20v14H14zM24 18v8M18 22l6 6 6-6M4 40h12l4-6 4 10 5-8 3 4h12M8 30l4 4M40 30l-4 4',
   resonanz: 'M12 6h24v36H12zM18 6v36M30 6v36M12 24h24M6 14c-3 6-3 14 0 20M42 14c3 6 3 14 0 20M21 16l6 5-5 6 5 6',
   materialkunde: 'M6 8h16v32H6zM26 8h16v32H26zM10 14h8M10 20h8M10 26h5M30 34l8-20M30 24l6-8M34 38l5-12',
+  bagger: 'M4 36h24a4 4 0 0 1 0 8H4a4 4 0 0 1 0-8zM8 36V22h13v14M10 25h6v6h-6M21 28l9-20 9 12M39 20v12M36 32h6l-3 9z',
+  bogenschub: 'M4 42V14h40v28M11 42V32a7 7 0 0 1 14 0v10M4 6h14M13 2l5 4-5 4M31 20l5 6-6 5 5 6-3 5',
+  spolien: 'M6 30h16v12H6zM26 30h16v12H26zM14 16h20v12H14zM24 2v9M20 7l4 4 4-4M6 24l4-4M42 24l-4-4',
+  fuhrpark: 'M3 18h16l-3 10H6zM19 21h6l4 5v4H19zM7 30a3 3 0 1 0 .1 0M22 30a3 3 0 1 0 .1 0M20 38h16l-3 6H23zM36 34h6l3 5v5h-9M30 6l3 5 5 .7-4 3.8 1 5.5',
+  diamantmeissel: 'M14 4h20l8 10-18 20L6 14zM6 14h36M14 4l4 10 6 20 6-20 4-10M24 34v10M18 44h12',
   werkstatt_niveau: 'M4 20h40v6H4zM9 26v17M39 26v17M12 20v-7h9v7M30 20l5-12M27 20h10',
 };
 /** Meisterschaften zeigen ihr Werkzeug mit einem Stern darueber */

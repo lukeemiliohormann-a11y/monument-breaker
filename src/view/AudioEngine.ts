@@ -201,6 +201,10 @@ export class AudioEngine {
   chalk() { this.play('chalk', 0.5, { rate: 0.92 + Math.random() * 0.16, gap: 0.05 }); this.play('coin', 0.12, { rate: 0.7, gap: 0.05 }); }
   /** Lehrlinge sind leiser als der Spieler */
   tap(at: Vec3, material: Material) { this.play(VOICE[material], 0.28, { at, rate: 1.15 + Math.random() * 0.15, gap: 0.06 }); }
+  /** Hydraulikmeissel, weiter zu hoeren als ein Hammer */
+  chisel(at: Vec3) { for (let i = 0; i < 2; i++) this.play('stein', 0.3, { at, rate: 0.68 + Math.random() * 0.06, delay: i * 0.12, gap: i ? 0 : 0.2, reach: 12 }); }
+  /** Bogenschub reisst einen Pfeiler auf */
+  thrust(at: Vec3) { this.play('snap', 0.7, { at, rate: 0.7 + Math.random() * 0.1, wet: 0.4, gap: 0.06, reach: 20 }); this.play('thud', 0.4, { at, rate: 0.6, wet: 0.4, gap: 0.06, reach: 20 }); }
   crackOpen(at: Vec3) { this.play('snap', 0.8, { at, wet: 0.4 }); }
   strain(at: Vec3) { this.play('creak', 0.55, { at, gap: 0.2, rate: 0.97 + Math.random() * 0.06, wet: 0.5 }); }
   burst(at: Vec3, material: Material) {

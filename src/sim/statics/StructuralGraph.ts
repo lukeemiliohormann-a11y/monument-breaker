@@ -23,7 +23,9 @@ export interface StructuralPart extends PartDef {
   crackTimer: number;
 }
 
-interface SupportLink { lower: number; upper: number; x0: number; x1: number; z0: number; z1: number; area: number; force: number }
+interface SupportLink { lower: number; upper: number; x0: number; x1: number; z0: number; z1: number; area: number; force: number;
+  /** Ecken der Auflage, wenn die Teile schraeg zu den Weltachsen liegen */
+  corners?: Point2[] }
 
 /** Optische Schieflage: Drehung um `axis` durch `pivot` */
 export interface Sag { pivot: [number, number, number]; axis: [number, number, number]; angle: number; rate: number }
@@ -99,6 +101,7 @@ export class StructuralGraph {
     ];
     for (const a of this.parts) for (const b of this.parts) {
       if (a.id === b.id) continue;
+      if (a.yaw || b.yaw) { this.linkTurned(a, b); continue; }
       const [x0, x1] = span(a, b, 0), [y0, y1] = span(a, b, 1), [z0, z1] = span(a, b, 2);
       const aTop = a.pos[1] + a.halfExtents[1], bBottom = b.pos[1] - b.halfExtents[1];
       if (Math.abs(aTop - bBottom) < TOUCH && x1 - x0 > MIN_OVERLAP && z1 - z0 > MIN_OVERLAP) {
@@ -112,6 +115,28 @@ export class StructuralGraph {
         this.tied[a.id].push(b.id);
         this.tied[b.id].push(a.id);
       }
+    }
+  }
+
+  /** Wie `link`, aber im Blickwinkel von `a`. Nachbarn im Ring sind fast gleich gedreht, der Rest der Drehung faellt weg. */
+  private linkTurned(a: StructuralPart, b: StructuralPart) {
+    const dy = b.pos[1] - a.pos[1], high = a.halfExtents[1] + b.halfExtents[1];
+    if (Math.abs(dy) > high + TOUCH) return;
+    const dx = b.pos[0] - a.pos[0], dz = b.pos[2] - a.pos[2];
+    if (Math.hypot(dx, dz) > Math.hypot(a.halfExtents[0], a.halfExtents[2]) + Math.hypot(b.halfExtents[0], b.halfExtents[2]) + TOUCH) return;
+    const yaw = a.yaw ?? 0, s = Math.sin(yaw), c = Math.cos(yaw), u = dx * c - dz * s, w = dx * s + dz * c;
+    const x0 = Math.max(-a.halfExtents[0], u - b.halfExtents[0]), x1 = Math.min(a.halfExtents[0], u + b.halfExtents[0]);
+    const z0 = Math.max(-a.halfExtents[2], w - b.halfExtents[2]), z1 = Math.min(a.halfExtents[2], w + b.halfExtents[2]);
+    if (Math.abs(dy - high) < TOUCH && x1 - x0 > MIN_OVERLAP && z1 - z0 > MIN_OVERLAP) {
+      const out = (x: number, z: number): Point2 => [a.pos[0] + x * c + z * s, a.pos[2] - x * s + z * c];
+      const [mx, mz] = out((x0 + x1) / 2, (z0 + z1) / 2), i = this.supports.length;
+      this.supports.push({ lower: a.id, upper: b.id, x0: mx, x1: mx, z0: mz, z1: mz, area: (x1 - x0) * (z1 - z0), force: 0, corners: [out(x0, z0), out(x0, z1), out(x1, z0), out(x1, z1)] });
+      this.above[a.id].push(i);
+      this.below[b.id].push(i);
+    } else if (a.id < b.id && high - Math.abs(dy) > MIN_OVERLAP && x1 - x0 > -TOUCH && z1 - z0 > -TOUCH && Math.max(x1 - x0, z1 - z0) > MIN_OVERLAP) {
+      this.ties.push([a.id, b.id]);
+      this.tied[a.id].push(b.id);
+      this.tied[b.id].push(a.id);
     }
   }
 
@@ -138,6 +163,9 @@ export class StructuralGraph {
     return this.isStanding(id) && p.row === null && p.unit === null && !this.above[id].some((l) => this.isStanding(this.supports[l].upper))
       && !this.below[id].some((l) => this.parts[this.supports[l].lower].unit !== null);
   }
+
+  /** Nichts Stehendes liegt mehr darauf */
+  isBare(id: number) { return !this.above[id].some((l) => this.isStanding(this.supports[l].upper)); }
 
   /** Setzt einen gespeicherten Zustand ein. Ueberlastung und lose Teile ergeben sich beim naechsten Schritt neu. */
   restore(hp: number[]) {
@@ -390,7 +418,7 @@ export class StructuralGraph {
   private tips(ids: number[], links: SupportLink[], x: number, z: number) {
     // Schwerpunkt ueber einer Auflage: Dann kippt nichts, und die Huelle bleibt ungerechnet
     for (const l of links) if (x >= l.x0 && x <= l.x1 && z >= l.z0 && z <= l.z1) return false;
-    const corners: Point2[] = links.flatMap((l) => [[l.x0, l.z0], [l.x0, l.z1], [l.x1, l.z0], [l.x1, l.z1]] as Point2[]);
+    const corners: Point2[] = links.flatMap((l) => l.corners ?? [[l.x0, l.z0], [l.x0, l.z1], [l.x1, l.z0], [l.x1, l.z1]] as Point2[]);
     const out = outsideDistance(corners, x, z);
     return out > S.tipTolerance && out > S.tipTolerance + (ids.some((id) => this.tied[id].some((n) => this.isStanding(n) && !ids.includes(n))) ? S.tieTolerance : 0);
   }
@@ -445,7 +473,9 @@ export class StructuralGraph {
   private distributeRow(alive: SupportLink[], all: SupportLink[], W: number) {
     const total = all.reduce((a, l) => a + l.area, 0);
     const left = alive.reduce((a, l) => a + l.area, 0);
-    const mid = (l: SupportLink) => l.x0 + l.x1;
+    // Am Ring laeuft die Reihe mal laengs der einen, mal laengs der anderen Achse
+    const wide = (k: 'x0' | 'z0') => Math.max(...all.map((l) => l[k])) - Math.min(...all.map((l) => l[k]));
+    const mid = all[0].corners && wide('z0') > wide('x0') ? (l: SupportLink) => l.z0 + l.z1 : (l: SupportLink) => l.x0 + l.x1;
     for (const l of alive) l.force = (W * l.area) / total;
     for (const gone of all) {
       if (alive.includes(gone)) continue;

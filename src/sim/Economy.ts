@@ -13,7 +13,7 @@ export const ITEM_IDS: ItemId[] = [...TOOL_IDS, ...NODE_IDS];
 export const BUILDING_IDS = Object.keys(balance.buildings) as BuildingId[];
 
 /** Was eine Meisterschaft oder Synergie hebt. `lager` sind Treffer auf tragende Teile. */
-export type Lift = ToolId | 'lehrling' | 'roboter' | 'band' | 'radlader' | 'kipper' | 'lager';
+export type Lift = ToolId | 'lehrling' | 'roboter' | 'band' | 'radlader' | 'kipper' | 'bagger' | 'lager';
 interface NodeDef { max: number | null; price: number; growth: number; building: number; parent: string | null; effect: number;
   /** Stufen, ab denen eine Eigenschaft dazukommt */
   traits?: number[]; lifts?: string[]; needs?: Record<string, number> }
@@ -133,14 +133,19 @@ export class Economy {
   robots() { return this.levels.raeumroboter; }
   robotLoad() { return balance.robot.load * N.ladeflaeche.effect ** this.levels.ladeflaeche * this.boost('roboter') * this.gear(); }
   beltRate() { return N.foerderband.effect * this.levels.foerderband * this.boost('band') * this.gear(); }
+  /** Abbruchbagger: Schaden je Sekunde und Fahrzeug */
+  diggers() { return Math.min(balance.digger.most, Math.ceil(this.levels.bagger / balance.digger.each)); }
+  diggerDamage() { return this.levels.bagger ? balance.digger.damage * N.bagger.effect ** (this.levels.bagger - 1) * this.boost('bagger') * this.workshop() : 0; }
+  /** Anteil der Lebenspunkte, den der Schub der Boegen einen Pfeiler kostet */
+  archPush() { return balance.thrust.push + N.bogenschub.effect * this.levels.bogenschub; }
   /** Lastkaehne laden, was im Hafenbecken liegt */
   bargeRate() { return this.levels.lastkahn ? balance.barge.rate * N.lastkahn.effect ** (this.levels.lastkahn - 1) * this.gear() : 0; }
   /** Muldenkipper fahren am Rand der Baustelle und laden grosse Haufen mit dem Greifer */
   truckRate() { return this.levels.muldenkipper ? balance.truck.rate * N.muldenkipper.effect ** (this.levels.muldenkipper - 1) * this.boost('kipper') * this.gear() : 0; }
   trucks() { return Math.min(balance.truck.most, Math.ceil(this.levels.muldenkipper / balance.truck.every)); }
   barges() { return Math.min(balance.barge.most, Math.ceil(this.levels.lastkahn / balance.barge.every)); }
-  /** Sortierter Schutt bringt mehr */
-  proceeds() { return 1 + N.sortieranlage.effect * this.levels.sortieranlage; }
+  /** Sortierter Schutt bringt mehr, ganze Quader zum Wiederverwenden noch mehr */
+  proceeds() { return 1 + N.sortieranlage.effect * this.levels.sortieranlage + N.spolien.effect * this.levels.spolien; }
   /** Was in die Schaufel des Radladers passt */
   loaderLoad() { return this.levels.radlader ? balance.loader.load * N.radlader.effect ** (this.levels.radlader - 1) * this.boost('radlader') * this.gear() : 0; }
 
@@ -168,8 +173,9 @@ export class Economy {
     const hand = (best + this.blasting()) * this.grip() * this.tempo() * this.critMean() * skill;
     const crew = (N.erster_lehrling.effect + N.abbruchroboter.effect * this.levels.abbruchroboter) * this.levels.erster_lehrling * this.boost('lehrling') * this.worth('ausbildung');
     const collapse = N.statikblick.effect * this.levels.statikblick + N.kettenreaktion.effect * this.levels.kettenreaktion + N.fallrichtung.effect * this.levels.fallrichtung
-      + N.schwerer_aufprall.effect * this.levels.schwerer_aufprall + ('yard' in b ? N.resonanz.effect * this.levels.resonanz : 0);
-    const power = ((hand + crew) * this.workshop() * (balance.economy.collapseBase + collapse)) / b.hardness;
+      + N.schwerer_aufprall.effect * this.levels.schwerer_aufprall + ('yard' in b && !('arches' in b) ? N.resonanz.effect * this.levels.resonanz : 0) + ('arches' in b ? balance.thrust.worth * this.levels.bogenschub : 0);
+    const digging = 'arches' in b ? this.diggers() * this.diggerDamage() * balance.digger.share : 0;
+    const power = (((hand + crew) * this.workshop() + digging) * (balance.economy.collapseBase + collapse)) / b.hardness;
     // `share` ist mit dem Bot gemessen: Baender und Roboter finden nicht immer Schutt, der Schlauch braucht beide Haende
     const machines = ((this.robots() * this.robotLoad()) / balance.robot.cycle) * balance.robot.share + this.beltRate() * balance.belt.share + ('basin' in b ? this.bargeRate() * balance.barge.share : 0)
       + ('yard' in b ? this.truckRate() * balance.truck.share : 0);

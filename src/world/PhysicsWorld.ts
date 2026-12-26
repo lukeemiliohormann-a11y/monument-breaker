@@ -4,7 +4,7 @@ import type { Material, Vec3 } from '../sim/part';
 import type { Rng } from '../sim/rng';
 import type { CollapseClusterEvent, StructuralPart } from '../sim/statics/StructuralGraph';
 import type { WorldEvent } from './events';
-import { add, axisAngle, cross, rotate, scale, sub, type Quat } from './math';
+import { add, axisAngle, cross, rotate, scale, sub, turn, upright, type Quat } from './math';
 import type { Site } from './site';
 
 const P = balance.physics;
@@ -24,6 +24,8 @@ const SHOT = groups(PLAYER | PART, GROUND | PART | PIECE);
 export interface Piece { offset: Vec3; half: Vec3; substance: number; material: Material; part: number; round?: boolean;
   /** Anteil des Quaders, der wirklich aus Material besteht */
   fill?: number;
+  /** Drehung um die Hochachse im Verband. Lose Brocken tragen sie schon in ihrer Lage. */
+  yaw?: number;
   /** Mitte des Brockens im heilen Bauteil, nur fuer die Anzeige */
   within?: Vec3 }
 
@@ -62,6 +64,7 @@ export const initPhysics = () => RAPIER.init();
 
 const shape = (half: Vec3, round = false) => (round ? RAPIER.ColliderDesc.cylinder(half[1], half[0]) : RAPIER.ColliderDesc.cuboid(...half));
 const vec = (v: Vec3) => ({ x: v[0], y: v[1], z: v[2] });
+const quat = (q: Quat) => ({ x: q[0], y: q[1], z: q[2], w: q[3] });
 const arr = (v: { x: number; y: number; z: number }): Vec3 => [v.x, v.y, v.z];
 
 export class PhysicsWorld {
@@ -87,8 +90,8 @@ export class PhysicsWorld {
     this.parts = parts;
     this.world = new RAPIER.World({ x: 0, y: -P.gravity, z: 0 });
     this.world.timestep = dt;
-    const fixed = (pos: Vec3, half: Vec3, group: number, round = false) => this.world.createCollider(
-      shape(half, round).setTranslation(...pos).setFriction(0.9).setCollisionGroups(group));
+    const fixed = (pos: Vec3, half: Vec3, group: number, round = false, yaw = 0) => this.world.createCollider(
+      shape(half, round).setTranslation(...pos).setRotation(quat(upright(yaw))).setFriction(0.9).setCollisionGroups(group));
     const ground = groups(GROUND, PIECE | CLUSTER | PLAYER);
     this.addSolid = (pos, half) => { fixed(pos, half, ground); };
     fixed([0, -1, 0], [400, 1, 400], ground);
@@ -101,7 +104,7 @@ export class PhysicsWorld {
     for (const p of parts) {
       if (p.state === 'destroyed') continue;
       if (this.isFigure(p.id)) this.aloft.add(p.id);
-      const c = fixed(p.pos, sub(p.halfExtents, [GAP / 2, GAP / 2, GAP / 2]), groups(PART, PIECE | CLUSTER | PLAYER), p.round);
+      const c = fixed(p.pos, sub(p.halfExtents, [GAP / 2, GAP / 2, GAP / 2]), groups(PART, PIECE | CLUSTER | PLAYER), p.round, p.yaw);
       this.partColliders.set(p.id, c);
       this.partOf.set(c.handle, p.id);
       if (!p.row) this.crushable.add(p.id);
@@ -163,7 +166,7 @@ export class PhysicsWorld {
       const slim = p.round && !cluster ? DISC : 1;
       const half = p.half.map((h, k) => Math.max(0.02, h * (k === 1 ? 1 : slim) - GAP / 2)) as unknown as Vec3;
       mass += 8 * p.half[0] * p.half[1] * p.half[2] * DENSITY[p.material] * (p.fill ?? 1);
-      const desc = shape(half, cluster && p.round).setTranslation(...p.offset).setDensity(DENSITY[p.material] * (p.fill ?? 1))
+      const desc = shape(half, cluster && p.round).setTranslation(...p.offset).setRotation(quat(upright(p.yaw))).setDensity(DENSITY[p.material] * (p.fill ?? 1))
         .setFriction(0.75).setRestitution(cluster ? 0 : 0.12)
         .setCollisionGroups(cluster ? groups(CLUSTER, GROUND | PART | PIECE) : groups(PIECE, GROUND | PART | PIECE | CLUSTER | PLAYER));
       if (cluster) desc.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS);
@@ -207,7 +210,7 @@ export class PhysicsWorld {
     const mass = parts.reduce((a, p) => a + p.mass, 0);
     const centre = parts.reduce<Vec3>((a, p) => add(a, scale(p.pos, p.mass / mass)), [0, 0, 0]);
     const pieces = parts.map((p) => ({
-      offset: sub(p.pos, centre), half: p.halfExtents, substance: substanceOf(p.id), material: p.material, part: p.id, round: p.round, fill: p.fill,
+      offset: sub(p.pos, centre), half: p.halfExtents, substance: substanceOf(p.id), material: p.material, part: p.id, round: p.round, fill: p.fill, yaw: p.yaw,
     }));
     const { sag } = event;
     const rot = sag ? axisAngle(sag.axis, sag.angle) : ([0, 0, 0, 1] as Quat);
@@ -249,20 +252,20 @@ export class PhysicsWorld {
         for (let i = 1; i < count; i++) at.push(piece.half[k] * ((2 * (i + (this.rng() - 0.5) * 0.45)) / count - 1));
         return [...at, piece.half[k]];
       });
-      const volume = 8 * piece.half[0] * piece.half[1] * piece.half[2];
+      const volume = 8 * piece.half[0] * piece.half[1] * piece.half[2], own = upright(piece.yaw), lie = piece.yaw ? turn(rot, own) : rot;
       for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let k = 0; k < n[2]; k++) {
         const lo = [cuts[0][i], cuts[1][j], cuts[2][k]], hi = [cuts[0][i + 1], cuts[1][j + 1], cuts[2][k + 1]];
         const half = lo.map((v, a) => (hi[a] - v) / 2) as unknown as Vec3;
         const within = lo.map((v, a) => (hi[a] + v) / 2) as unknown as Vec3;
-        const local = add(piece.offset, within);
+        const local = add(piece.offset, piece.yaw ? rotate(own, within) : within);
         const world = rotate(rot, local);
         const substance = (piece.substance * 8 * half[0] * half[1] * half[2]) / volume;
         const at = add(pos, world);
-        const small: Piece = { ...piece, offset: [0, 0, 0], half, substance, within };
+        const small: Piece = { ...piece, offset: [0, 0, 0], half, substance, within, yaw: undefined };
         if (this.full()) { this.pulverise([small], at, rot, chain, out); continue; }
         const kick: Vec3 = [(this.rng() - 0.5) * burst * 2, this.rng() * burst, (this.rng() - 0.5) * burst * 2];
         const turn: Vec3 = [(this.rng() - 0.5) * burst * 2, (this.rng() - 0.5) * burst * 2, (this.rng() - 0.5) * burst * 2];
-        this.spawn('piece', at, rot, [small], add(add(velocity, cross(spin, world)), kick), add(spin, turn), chain, false);
+        this.spawn('piece', at, lie, [small], add(add(velocity, cross(spin, world)), kick), add(spin, turn), chain, false);
       }
     }
   }

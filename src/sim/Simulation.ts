@@ -1,5 +1,6 @@
 import balance from '../data/balance.json';
 import { buildKassenhaus } from './buildings/kassenhaus';
+import { buildKolosseum } from './buildings/kolosseum';
 import { buildKristallpalast } from './buildings/kristallpalast';
 import { buildLeuchtturm } from './buildings/leuchtturm';
 import { buildTor } from './buildings/tor';
@@ -11,7 +12,7 @@ import { createRng, type Rng } from './rng';
 import type { SaveGame } from './save';
 import { StructuralGraph, type StaticsResult } from './statics/StructuralGraph';
 
-export const BUILDERS: Record<BuildingId, () => PartDef[]> = { kassenhaus: buildKassenhaus, brandenburger_tor: buildTor, leuchtturm: buildLeuchtturm, kristallpalast: buildKristallpalast };
+export const BUILDERS: Record<BuildingId, () => PartDef[]> = { kassenhaus: buildKassenhaus, brandenburger_tor: buildTor, leuchtturm: buildLeuchtturm, kristallpalast: buildKristallpalast, kolosseum: buildKolosseum };
 
 export interface Strike { damage: number; substance: number; broke: boolean; cracked: boolean; rest: number; crit: boolean }
 
