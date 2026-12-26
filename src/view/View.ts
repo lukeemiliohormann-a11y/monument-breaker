@@ -152,8 +152,9 @@ export class View {
     this.harbor?.warm(true);
     this.haul?.warm(true);
     this.flames.mesh.geometry.instanceCount = 1;
-    this.flames.light.visible = true;
-    this.renderer.compile(scene, this.rig.camera);
+    // Jedes Material braucht einen Shader ohne und einen mit Blitzlicht. Beide vorab anstossen, dann uebersetzt der Treiber sie nebeneinander.
+    for (const lit of [false, true]) { this.flames.light.visible = lit; this.renderer.compile(scene, this.rig.camera); }
+    this.hand.warm(this.renderer, true);
     scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
     this.renderer.render(scene, this.rig.camera);
     this.flames.light.visible = false;

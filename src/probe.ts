@@ -1,13 +1,12 @@
 import balance from './data/balance.json';
 import { Economy, type BuildingId, type ToolId } from './sim/Economy';
-import { EVENING, GREY, MAYDAY, MORNING, type Look } from './view/looks';
+import { EVENING, GREY, MORNING, type Look } from './view/looks';
 import { IDLE, Session, STEP } from './world/Session';
 
-/** `?probe=1` zeigt das Tor und `kassenhaus` das Kassenhaus wie im Spiel, `alt` und `alt-kassenhaus` das fruehere Aussehen ohne Aufnahmen, `grau` das Tor in Grau, `kristallpalast` den Palast wie im Spiel und `kristall` sein neues Aussehen vor der Freigabe. Fehlt im Build. */
+/** `?probe=1` zeigt das Tor und `kassenhaus` das Kassenhaus wie im Spiel, `alt` und `alt-kassenhaus` das fruehere Aussehen ohne Aufnahmen, `grau` das Tor in Grau, `kristallpalast` den Palast wie im Spiel und `alt-kristallpalast` ihn in Grau. Fehlt im Build. */
 export function preview(which: string | null): { session: Session; looks: Partial<Record<BuildingId, Look>> } {
   if (which === 'leuchtturm') return { session: lighthouse(), looks: {} };
-  if (which === 'kristall') return { session: palace(), looks: { kristallpalast: MAYDAY } };
-  if (which === 'kristallpalast') return { session: palace(), looks: {} };
+  if (which?.includes('kristall')) return { session: palace(), looks: which.startsWith('alt') ? { kristallpalast: GREY } : {} };
   if (which?.endsWith('kassenhaus')) return { session: ticketHouse(), looks: which.startsWith('alt') ? { kassenhaus: MORNING } : {} };
   return { session: gate(), looks: which === 'grau' ? { brandenburger_tor: GREY } : which === 'alt' ? { brandenburger_tor: EVENING } : {} };
 }

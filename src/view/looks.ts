@@ -95,7 +95,7 @@ export const MORNING_PHOTO: Look = {
   fill: 0.15, skylight: 1.1, photo: { sky: 'vormittag', gain: [1.35, 1.3, 1.2] },
 };
 
-/** Kristallpalast an einem klaren Maivormittag im Hyde Park, noch nicht freigegeben: zu sehen unter `?probe=kristall` */
+/** Kristallpalast an einem klaren Maivormittag im Hyde Park, vom Nutzer am 26.12.2026 freigegeben */
 export const MAYDAY: Look = {
   ...MORNING_PHOTO, place: 'hyde',
   colors: {
@@ -111,4 +111,4 @@ export const MAYDAY: Look = {
 export const wide = (look: Look): Look => ({ ...look, fog: [60, 440], shadow: { ...look.shadow, half: 21, down: 16, up: 27, far: 62 } });
 
 /** Ein neues Aussehen kommt erst nach der Freigabe hier hinein. Bis dahin zeigt es nur eine Vorschau in `src/probe.ts`. */
-export const LOOKS: Record<BuildingId, Look> = { kassenhaus: MORNING_PHOTO, brandenburger_tor: EVENING_PHOTO, leuchtturm: GREY, kristallpalast: GREY };
+export const LOOKS: Record<BuildingId, Look> = { kassenhaus: MORNING_PHOTO, brandenburger_tor: EVENING_PHOTO, leuchtturm: GREY, kristallpalast: MAYDAY };

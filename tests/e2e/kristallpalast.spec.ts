@@ -104,9 +104,9 @@ test('Hinter dem Leuchtturm wartet der Kristallpalast, mit Glasklang und Muldenk
   expect(errors).toEqual([]);
 });
 
-test('Das neue Aussehen des Palasts laeuft in der Vorschau fehlerfrei durch einen Einsturz', async ({ page }) => {
+test('Der Palast in Farbe bleibt von allen Seiten und im Einsturz im Budget', async ({ page }) => {
   const errors = watch(page);
-  await page.goto('/?probe=kristall&test=1');
+  await page.goto('/?probe=kristallpalast&test=1');
   await page.waitForFunction(() => window.__spoon);
   await page.mouse.click(640, 360);
   await until(page, (s) => s.active);

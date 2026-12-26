@@ -21,13 +21,13 @@ describe('Aufnahmen', () => {
     expect(readdirSync(folder).reduce((s, f) => s + statSync(`${folder}/${f}`).size, 0)).toBeLessThan(15_000_000);
   });
 
-  it('seit der Freigabe zeigt das normale Spiel beide Bauwerke mit Aufnahmen', () => {
+  it('seit der Freigabe zeigt das normale Spiel drei Bauwerke mit Aufnahmen', () => {
     expect(LOOKS.kassenhaus.photo).not.toBeNull();
     expect(LOOKS.brandenburger_tor.photo).not.toBeNull();
+    expect(LOOKS.kristallpalast.photo).not.toBeNull();
   });
   it('was noch nicht freigegeben ist, bleibt grau', () => {
     expect(LOOKS.leuchtturm).toMatchObject({ finished: false, photo: null });
-    expect(LOOKS.kristallpalast).toMatchObject({ finished: false, photo: null });
   });
 });
 

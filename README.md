@@ -8,7 +8,7 @@ Ein Browserspiel in Ich-Sicht: Trage berühmte Bauwerke mit einem Teelöffel ab,
 
 ![Brandenburger Tor](docs/bilder/tor.jpg)
 
-| Kassenhaus | Leuchtturm von Alexandria (noch in Grau) | Kristallpalast (noch in Grau) |
+| Kassenhaus | Leuchtturm von Alexandria (noch in Grau) | Kristallpalast, London 1851 |
 | --- | --- | --- |
 | ![Kassenhaus](docs/bilder/kassenhaus.jpg) | ![Leuchtturm](docs/bilder/leuchtturm.jpg) | ![Kristallpalast](docs/bilder/kristallpalast.jpg) |
 

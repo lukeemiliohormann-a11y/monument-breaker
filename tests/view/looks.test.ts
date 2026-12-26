@@ -11,8 +11,8 @@ const colors = (look: Look) => Object.entries(look.colors).map(([name, hex]) => 
 const chroma = ({ s, l }: { s: number; l: number }) => s * (1 - Math.abs(2 * l - 1));
 
 describe('Aussehen', () => {
-  it('freigegeben sind das Kassenhaus am Morgen und das Tor am Abend, alles andere bleibt grau', () => {
-    const released: Partial<Record<BuildingId, Look>> = { kassenhaus: MORNING_PHOTO, brandenburger_tor: EVENING_PHOTO };
+  it('freigegeben sind das Kassenhaus am Morgen, das Tor am Abend und der Kristallpalast im Mai, alles andere bleibt grau', () => {
+    const released: Partial<Record<BuildingId, Look>> = { kassenhaus: MORNING_PHOTO, brandenburger_tor: EVENING_PHOTO, kristallpalast: MAYDAY };
     for (const id of BUILDING_IDS) expect(LOOKS[id]).toBe(released[id] ?? GREY);
     for (const { name, hsl } of colors(GREY)) expect(chroma(hsl), name).toBeLessThan(0.06);
   });

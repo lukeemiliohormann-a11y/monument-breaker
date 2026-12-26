@@ -205,11 +205,12 @@ export class Hand {
     grip(this.models.schuttsauger, -0.16);
   }
 
-  /** Zeigt einmal alle Werkzeuge, damit der erste Griff danach nicht ruckelt */
-  warm(renderer: THREE.WebGLRenderer) {
+  /** Zeigt einmal alle Werkzeuge, damit der erste Griff danach nicht ruckelt. `begin` stoesst das Uebersetzen nur an. */
+  warm(renderer: THREE.WebGLRenderer, begin = false) {
     const models = Object.values(this.models), shown = models.map((m) => m.visible);
     for (const m of models) m.visible = true;
-    renderer.render(this.scene, this.camera);
+    if (begin) renderer.compile(this.scene, this.camera);
+    else renderer.render(this.scene, this.camera);
     models.forEach((m, i) => { m.visible = shown[i]; });
   }
 
