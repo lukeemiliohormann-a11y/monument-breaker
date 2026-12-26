@@ -156,6 +156,7 @@ async function main(splash: Splash, settings: Settings) {
     const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
     last = now;
     if (dt > 0) fps += (1 / dt - fps) * 0.05;
+    controls.drift(dt);
     const read = controls.read();
     const input = view.filming || epilogue.playing ? { ...IDLE, yaw: read.yaw, pitch: read.pitch } : read;
     // Neue Spielidee, ein Satz vom Direktor. Nach dem Neuladen nicht noch einmal.
@@ -191,7 +192,7 @@ async function main(splash: Splash, settings: Settings) {
     if (++frames % 6 === 0 && bench.isOpen) bench.update(economy);
     const forecast = economy.forecast(), shop = ITEM_IDS.some((id) => economy.status(id) === 'buyable');
     hud.update(dt, {
-      money: sim.money, income: sim.incomePerSecond(), standing: sim.standingShare(), backpack: cab ? cab.load : sim.ledger.backpack, capacity: cab ? economy.loaderLoad() : sim.capacity(),
+      money: sim.money, income: sim.incomePerSecond(), machines: economy.machineIncome(), standing: sim.standingShare(), backpack: cab ? cab.load : sim.ledger.backpack, capacity: cab ? economy.loaderLoad() : sim.capacity(),
       ride: !session.loader ? 'none' : cab ? 'driving' : session.canBoard() ? 'near' : 'away', loadLevel: economy.levels.radlader,
       aim: !target ? 'none' : target.weak ? 'weak' : 'part', active: controls.active, film: view.filming, building: sim.building, gateOpen: session.finished && !!session.site.exit && !epilogue.playing,
       tools: economy.tools, tool: economy.tool, limit: forecast.power < forecast.transport ? 'hand' : 'transport', charge: session.charge,

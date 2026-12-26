@@ -23,6 +23,10 @@ const BULK = 0.0105;
 const DENSE = 0.005;
 /** Groesser wird kein Brocken, auch nicht im groessten Haufen */
 const HUGE = 3.5;
+/** Mit Aufnahmen ist kein Brocken groesser, und kein Haufen reicht dem Spieler ueber die Brust. Grosse Haufen werden breiter statt hoeher. */
+const STONE = 0.8, CHEST = 0.95;
+/** Laenge eines einzelnen Ziegels im Schutt */
+const BRICK = 0.3;
 
 export const hash = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -30,11 +34,15 @@ export const hash = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 4375
 interface Piece { mesh: BlockMesh; at: THREE.Matrix4; taper: readonly [number, number]; sides: number; paint: THREE.Color | null; signed: boolean; from: readonly [number, number, number] }
 /** Ein fertig gerechneter Schuttkegel auf Hoehe null */
 interface Rock { at: THREE.Matrix4; tone: number | THREE.Color; seed: number; scrap: boolean; cut: number;
+  /** Einzelner Ziegel, vierkantig statt Bruchstein */
+  brick?: boolean;
   /** Rollt ueber die Kante: Versatz bis zu der Stelle, wo er liegen bleibt */
   roll?: readonly [number, number, number];
   /** Krume: kommt zuletzt und wirft im grossen Schutt keinen Schatten */
-  crumb?: boolean }
-interface Cone { amount: number; copper: number; rocks: Rock[]; seen: number; foot: number;
+  crumb?: boolean;
+  /** Flacher Kern unter einem grossen Haufen, nur am Boden */
+  core?: boolean }
+interface Cone { ration: number; amount: number; copper: number; rocks: Rock[]; seen: number; foot: number;
   /** Auf welcher Hoehe und bei wie vielen stehenden Teilen der Halt geprueft wurde, und wie weit die Brocken schon gerollt sind */
   laid: string; slid: number }
 /** So viele Haufen je Bild pruefen, ob ihre Brocken noch aufliegen */
@@ -43,6 +51,8 @@ const RELAY = 3;
 const CRUMB = 0.4, CASTING = 2600;
 /** So viele Plaetze bleiben fuer Schutt im Flug, auch wenn sonst alles voll liegt */
 const AIRBORNE = 300;
+/** Brocken je grossem Haufen: Je mehr Haufen liegen, desto weniger bekommt jeder, zusammen hoechstens `LYING` */
+const RATIONS = [60, 44, 32, 24, 18], LYING = 5200;
 /** Platz fuer die Bruchstuecke je Figur */
 const SPLIT = 1 + balance.physics.fragmentsPerPart;
 const SURFACES: Record<Fabric, Surface> = { stein: 'profil', metall: 'bronze', quader: 'quader', trommel: 'trommel', putz: 'putz', ziegel: 'ziegel', holz: 'holz', lack: 'lack', anstrich: 'anstrich', glas: 'anstrich', kristall: 'anstrich' };
@@ -50,7 +60,7 @@ const SURFACES: Record<Fabric, Surface> = { stein: 'profil', metall: 'bronze', q
 const SEE_THROUGH: ReadonlySet<Fabric> = new Set(['glas', 'kristall']);
 
 /** Ein Brocken im gemischten Schutt. `cut` waehlt die Bruchflaeche im Shader: 2 Stein und Putz, 3 Mauerwerk mit Fugen, 4 Holz, 5 bemaltes Eisen, 6 Glas. */
-export interface Grit { color: THREE.Color; cut: 2 | 3 | 4 | 5 | 6; form: readonly [number, number, number] }
+export interface Grit { color: THREE.Color; cut: 2 | 3 | 4 | 5 | 6; form: readonly [number, number, number]; brick?: boolean }
 /** Was vom Kassenhaus uebrig bleibt: Ziegel, Putzplatten, Moertel und etwas Holz. Vom Kristallpalast: Scherben, bemaltes Eisen, Latten und Blei. */
 export function debris({ colors, place }: Look): Record<Material, Grit[]> {
   const some = (n: number, hex: number, cut: Grit['cut'], form: Grit['form']) => Array.from({ length: n }, (_, i): Grit => ({ color: new THREE.Color(hex).multiplyScalar(0.78 + (0.44 * (i + 0.5)) / n), cut, form }));
@@ -63,7 +73,7 @@ export function debris({ colors, place }: Look): Record<Material, Grit[]> {
   const stein = some(3, colors.stone, 2, [0.8, 0.7, 0.75]);
   return {
     eisen: stein, glas: stein,
-    stein: [...some(13, colors.brick, 3, [1.2, 0.8, 0.85]), ...some(4, colors.plaster, 2, [1.15, 0.34, 0.95]), ...stein],
+    stein: [...some(12, colors.brick, 2, [1, 0.34, 0.5]).map((g) => ({ ...g, brick: true })), ...some(4, colors.brick, 3, [1.2, 0.8, 0.85]), ...some(3, colors.plaster, 2, [1, 0.3, 0.85]), ...stein],
     holz: some(3, colors.wood, 4, [2, 0.3, 0.42]),
   };
 }
@@ -76,6 +86,7 @@ export class Blocks {
   /** Vorrat fuer die Krumen eines Bildes */
   private crumbs: { at: THREE.Matrix4; rock: Rock }[] = [];
   private crumbled = 0;
+  private ration = RATIONS[0];
   private moving: BlockMesh;
   /** Saeulentrommeln, stehend und im Fall */
   private columns: BlockMesh;
@@ -88,6 +99,8 @@ export class Blocks {
   /** Kubikmeter Schutt je Substanz. Spaetere Bauwerke stecken mehr Substanz in denselben Stein, ihr Schutt soll trotzdem so gross sein wie sie. */
   private bulk = BULK;
   private carpet: Carpet | null = null;
+  /** Lose Ziegel, nur im Park mit Aufnahmen */
+  private bricks: BlockMesh | null = null;
   /** Kupferschutt der Quadriga, nur im fertigen Aussehen */
   private scrap: BlockMesh | null = null;
   /** Nur im fertigen Aussehen: je Form ein Netz */
@@ -107,7 +120,7 @@ export class Blocks {
   private relay = 0;
   /** Was die liegenden Haufen beim letzten Aufbau ausmachte, und wie viele Brocken dabei herauskamen */
   private laidOut: number[] = [];
-  private lying = { rubble: 0, scrap: 0 };
+  private lying = { rubble: 0, scrap: 0, bricks: 0 };
   /** Es rollt noch etwas oder ein Halt ist noch zu pruefen */
   private restless = true;
   /** Hat sich seit dem letzten Bild etwas bewegt, das einen Schatten wirft? */
@@ -139,6 +152,7 @@ export class Blocks {
     const park = look.finished && look.place !== 'platz';
     if (park) { const { stein, holz } = debris(look); this.mix = [...stein, ...(look.place === 'park' ? holz.slice(1) : holz)]; }
     this.rubble = new BlockMesh(look.photo ? 7000 : look.finished ? 4000 : 1500, park ? this.keep(createSandstone(look, 'schutt')) : plain, true, look.place === 'hyde' ? splinter() : look.photo ? boulder() : look.finished ? rock() : undefined);
+    if (look.photo && look.place === 'park') { this.bricks = new BlockMesh(4000, this.rubble.mesh.material as THREE.Material, true, splinter()); this.group.add(this.bricks.mesh); }
     if (look.photo) this.group.add((this.carpet = new Carpet(look)).mesh);
     this.standing = new BlockMesh(parts.length + 120 + bars, plain);
     if (look.finished) {
@@ -311,11 +325,13 @@ export class Blocks {
     if (this.lies(alpha) && !this.restless) {
       this.rubble.resume(this.lying.rubble);
       this.scrap?.resume(this.lying.scrap);
+      this.bricks?.resume(this.lying.bricks);
     } else this.layOut(alpha);
     for (const c of heaps.flying) {
       // Die Ladung der Roboter zeichnet `Gear`
       if (c.way === 'schaufel') continue;
-      const size = Math.min(0.085, Math.cbrt(c.amount * this.bulk) * 0.4);
+      // Was ein Band oder ein Greifer traegt, soll man von weitem sehen
+      const heavy = c.way === 'band' || c.way === 'kipper' || c.way === 'kahn', size = Math.min(heavy ? 0.34 : 0.085, Math.cbrt(c.amount * this.bulk) * (heavy ? 0.9 : 0.4));
       const spin = c.way === 'band' && c.t > c.duration ? c.id : c.t * 14 + c.id;
       this.q.setFromAxisAngle(this.axis.set(hash(c.id) - 0.5, 1, hash(c.id + 1) - 0.5).normalize(), spin);
       this.p.set(...c.from).lerp(this.pivot.set(...c.pos), alpha);
@@ -324,6 +340,7 @@ export class Blocks {
     }
     this.rubble.end();
     this.scrap?.end();
+    this.bricks?.end();
   }
 
   /** Liegt der Schutt noch genau so da wie beim letzten Aufbau? */
@@ -337,18 +354,24 @@ export class Blocks {
     return same;
   }
 
+  private meshOf(r: Rock) { return r.scrap ? this.scrap! : (r.brick && this.bricks) || this.rubble; }
+
   /** Baut alle Haufen neu auf. Grosse Brocken zuerst, dann die Krumen, die im grossen Schutt keinen Schatten werfen. */
   private layOut(alpha: number) {
     this.restless = false;
+    const { list } = this.session.heaps;
+    this.ration = RATIONS.find((k) => k * list.length <= LYING) ?? RATIONS.at(-1)!;
     this.rubble.begin();
     this.scrap?.begin();
+    this.bricks?.begin();
     this.carpet?.begin();
-    for (const h of this.session.heaps.list) this.pile(h.id, h.from, h.pos, h.amount, alpha, h.copper, h.drop);
+    for (const h of list) this.pile(h.id, h.from, h.pos, h.amount, alpha, h.copper, h.drop);
     this.rubble.shadeless(CASTING);
-    for (let i = 0; i < this.crumbled && !this.rubble.full(AIRBORNE); i++) { const { at, rock } = this.crumbs[i]; this.rubble.push(at, rock.tone, 0, 0, rock.seed, 0, rock.cut); }
+    this.bricks?.shadeless(CASTING / 2);
+    for (let i = 0; i < this.crumbled && !this.rubble.full(AIRBORNE); i++) { const { at, rock } = this.crumbs[i]; this.meshOf(rock).push(at, rock.tone, 0, 0, rock.seed, 0, rock.cut); }
     this.crumbled = 0;
     this.carpet?.end();
-    this.lying = { rubble: this.rubble.size, scrap: this.scrap?.size ?? 0 };
+    this.lying = { rubble: this.rubble.size, scrap: this.scrap?.size ?? 0, bricks: this.bricks?.size ?? 0 };
     for (const [id, c] of this.cones) if (c.seen !== this.round) this.cones.delete(id);
     this.round++;
   }
@@ -428,7 +451,7 @@ export class Blocks {
   private cone(id: number, from: readonly number[], pos: readonly number[], amount: number, alpha: number, copper: number, drop: number) {
     let c = this.cones.get(id);
     const known = c;
-    if (!c || c.amount !== amount || c.copper !== copper) {
+    if (!c || c.amount !== amount || c.copper !== copper || c.ration !== this.ration) {
       this.cones.set(id, c = this.stack(id, pos[0], pos[2], amount, copper));
       c.slid = known ? known.slid : drop > 0 ? 0 : 1;
     }
@@ -438,6 +461,7 @@ export class Blocks {
     const rolled = c.slid * c.slid * (3 - 2 * c.slid), spilt = c.rocks.reduce((low, r) => Math.min(low, r.roll?.[1] ?? 0), 0);
     if (this.carpet && drop < 0.02 && y + spilt < 0.5) this.carpet.push(pos[0], Math.max(0, y + spilt * rolled), pos[2], c.foot * (spilt ? 1.35 : 1), hash(id));
     for (const r of c.rocks) {
+      if (r.core && (y > 0.05 || drop > 0.02)) continue;
       this.m.copy(r.at);
       const e = this.m.elements;
       if (drop > 0.3) {
@@ -454,7 +478,7 @@ export class Blocks {
         spare.at.copy(this.m);
         spare.rock = r;
         this.crumbled++;
-      } else (r.scrap ? this.scrap! : this.rubble).push(this.m, r.tone, 0, 0, r.seed, 0, r.cut);
+      } else this.meshOf(r).push(this.m, r.tone, 0, 0, r.seed, 0, r.cut);
     }
   }
 
@@ -469,6 +493,7 @@ export class Blocks {
       // Beginnt die Messung mitten in einer Wand, traegt dort nichts: Der Brocken laege in ihr
       const inWall = (gap: number) => gap > 0.119, holds = (gap: number) => gap > -0.25 && !inWall(gap);
       for (const r of c.rocks) {
+        if (r.core) continue;
         const e = r.at.elements, dx = e[12] - pos[0], dz = e[14] - pos[2], far = Math.hypot(dx, dz);
         const size = Math.hypot(e[4], e[5], e[6]), lean = 1 + (0.3 * size) / (far || 1);
         r.roll = undefined;
@@ -491,7 +516,7 @@ export class Blocks {
       // Ohne den Rand traegt der Rest keinen hohen Kegel mehr: Er sackt zusammen, bis jeder Brocken auf dem Stumpf oder einem anderen liegt
       if (c.rocks.some((r) => r.roll)) {
         const laid: number[][] = [];
-        for (const r of c.rocks.filter((k) => !k.roll).sort((a, b) => a.at.elements[13] - b.at.elements[13])) {
+        for (const r of c.rocks.filter((k) => !k.roll && !k.core).sort((a, b) => a.at.elements[13] - b.at.elements[13])) {
           const e = r.at.elements, size = Math.hypot(e[4], e[5], e[6]);
           let y = size * 0.38;
           for (const [qx, qy, qz, q] of laid) { const near = Math.hypot(e[12] - qx, e[14] - qz) / (0.45 * (size + q)); if (near < 1) y = Math.max(y, qy + 0.38 * (size + q) * Math.sqrt(1 - near * near)); }
@@ -507,32 +532,40 @@ export class Blocks {
   private stack(id: number, x: number, z: number, amount: number, copper: number): Cone {
     // Mit Aufnahmen zerfaellt ein grosser Haufen in mehr und kleinere Brocken
     const n = Math.max(3, Math.min(this.look.photo ? 38 : 26, Math.round(2 + Math.log2(1 + amount) * (this.look.photo ? 4.2 : 3))));
-    const size = Math.cbrt((amount * this.bulk) / n) * Math.min(1, 0.42 + amount * 0.06), foot = size * 0.62 * Math.sqrt(n);
-    const rocks: Rock[] = Array.from({ length: n }, (_, i) => {
-      const t = Math.sqrt((i + 0.3) / n), r = foot * t * (0.85 + hash(id * 7 + i) * 0.3), a = i * 2.4 + hash(id) * 6.3;
-      const s = Math.min(size * (1.5 - 0.95 * t) * (0.75 + hash(id * 3 + i) * 0.5), HUGE), h = s * (0.65 + hash(id * 5 + i) * 0.35);
+    const plain = Math.cbrt((amount * this.bulk) / n) * Math.min(1, 0.42 + amount * 0.06), great = !!this.look.photo && plain * 1.5 > STONE;
+    const size = great ? STONE / 1.5 : plain, foot = great ? Math.max(plain * 0.62 * Math.sqrt(n), Math.sqrt((3 * amount * this.bulk) / (Math.PI * CHEST))) : plain * 0.62 * Math.sqrt(n);
+    const high = this.look.photo ? Math.min(foot * 0.42, CHEST - STONE * 0.4) : foot * 0.42;
+    const many = great ? Math.min(this.ration, Math.round(n * Math.max(1, (foot / (size * 0.62 * Math.sqrt(n))) ** 2))) : n;
+    const rocks: Rock[] = Array.from({ length: many }, (_, i) => {
+      const t = Math.sqrt((i + 0.3) / many), r = foot * t * (0.85 + hash(id * 7 + i) * 0.3), a = i * 2.4 + hash(id) * 6.3;
+      const s = Math.min(size * (great ? 1.5 - 0.6 * t : 1.5 - 0.95 * t) * (0.75 + hash(id * 3 + i) * 0.5), this.look.photo ? STONE : HUGE), h = s * (0.65 + hash(id * 5 + i) * 0.35);
       this.axis.set(hash(id + i * 3) - 0.5, 1.2, hash(id + i * 5) - 0.5).normalize();
       this.q.setFromAxisAngle(this.axis, hash(id * 11 + i) * 6.3);
-      this.p.set(x + Math.cos(a) * r, h * 0.38 + foot * 0.42 * (1 - t), z + Math.sin(a) * r);
+      this.p.set(x + Math.cos(a) * r, h * 0.38 + high * (1 - t), z + Math.sin(a) * r);
       // Kupfer liegt als verbeultes Blech im Schutt, breiter und flacher als Stein
       const scrap = !!this.scrap && hash(id * 17 + i) < copper;
-      if (scrap) this.s.set(s * 1.35, h * 0.42, s * 1.5); else this.s.set(s, h, s * 1.15);
-      const grit = scrap ? null : this.grit(id * 19 + i), crumb = !!this.look.photo && !scrap && s < CRUMB;
-      if (grit) this.s.set(s * grit.form[0], s * grit.form[1], s * grit.form[2]);
-      return { at: new THREE.Matrix4().compose(this.p, this.q, this.s), tone: scrap ? 0.9 + hash(id + i) * 0.2 : grit?.color ?? 0.88 + hash(id + i) * 0.17, seed: hash(id * 13 + i), scrap, crumb, cut: scrap ? (i % 3 ? 0 : 1) : grit?.cut ?? 2 };
+      if (scrap) this.s.set(Math.min(s, 0.8) * 1.35, h * 0.42, Math.min(s, 0.8) * 1.5); else this.s.set(s, h, s * 1.15);
+      const grit = scrap ? null : this.grit(id * 19 + i), brick = !!grit?.brick, long = brick ? Math.min(s, BRICK * (0.7 + 0.4 * hash(id * 29 + i))) : s, crumb = !!this.look.photo && !scrap && s < CRUMB;
+      if (grit) this.s.set(long * grit.form[0], long * grit.form[1], long * grit.form[2]);
+      return { at: new THREE.Matrix4().compose(this.p, this.q, this.s), tone: scrap ? 0.9 + hash(id + i) * 0.2 : grit?.color ?? 0.88 + hash(id + i) * 0.17, seed: hash(id * 13 + i), scrap, crumb, cut: scrap ? (i % 3 ? 0 : 1) : grit?.cut ?? 2, brick };
     });
     if (this.look.photo) {
       // Kleinzeug zwischen und neben den Brocken. Es zeigt keine Substanz, nur die Unordnung eines Bruchs.
       for (let i = 0; i < Math.max(6, 24 - n * 0.4); i++) {
-        const k = id * 23 + i, r = foot * (0.5 + 0.95 * Math.sqrt(hash(k))), a = hash(k + 7) * 6.3, s = size * (0.1 + 0.28 * hash(k + 3) ** 2);
+        const k = id * 23 + i, r = foot * (0.5 + 0.95 * Math.sqrt(hash(k))), a = hash(k + 7) * 6.3;
+        let s = size * (0.1 + 0.28 * hash(k + 3) ** 2);
         this.q.setFromAxisAngle(this.axis.set(hash(k) - 0.5, hash(k + 1) - 0.5, hash(k + 2) - 0.5).normalize(), hash(k + 5) * 6.3);
-        const grit = this.grit(k), form = grit?.form ?? [1, 0.8, 1.2];
+        const grit = this.grit(k);
+        if (grit?.brick) s = BRICK * (0.35 + 0.6 * hash(k + 3));
+        const form = grit?.form ?? [1, 0.8, 1.2];
         this.p.set(x + Math.cos(a) * r, s * 0.3 * form[1], z + Math.sin(a) * r);
-        rocks.push({ at: new THREE.Matrix4().compose(this.p, this.q, this.s.set(s * form[0], s * form[1], s * form[2])), tone: grit?.color ?? 0.8 + hash(k) * 0.2, seed: hash(k + 11), scrap: false, crumb: s < CRUMB, cut: grit?.cut ?? 2 });
+        rocks.push({ at: new THREE.Matrix4().compose(this.p, this.q, this.s.set(s * form[0], s * form[1], s * form[2])), tone: grit?.color ?? 0.8 + hash(k) * 0.2, seed: hash(k + 11), scrap: false, crumb: s < CRUMB, cut: grit?.cut ?? 2, brick: !!grit?.brick });
       }
     }
-    return { amount, copper, rocks, seen: this.round, foot, laid: '', slid: 1 };
+    // Unter den Brocken liegt ein flacher Kern, sonst sieht man zwischen ihnen den Boden
+    if (great) rocks.push({ at: new THREE.Matrix4().compose(this.p.set(x, 0, z), this.q.setFromAxisAngle(this.axis.set(0, 1, 0), hash(id) * 6.3), this.s.set(foot * 1.5, high * 0.55, foot * 1.5)), tone: this.mix.length ? this.mix.at(-1)!.color : 0.85, seed: hash(id * 41), scrap: false, cut: 2, core: true });
+    return { ration: this.ration, amount, copper, rocks, seen: this.round, foot, laid: '', slid: 1 };
   }
 
-  dispose() { this.standing.dispose(); this.columns.dispose(); this.moving.dispose(); this.rubble.dispose(); this.scrap?.dispose(); this.carpet?.dispose(); for (const m of [...this.shapes.values(), ...this.materials]) m.dispose(); }
+  dispose() { this.standing.dispose(); this.columns.dispose(); this.moving.dispose(); this.rubble.dispose(); this.scrap?.dispose(); this.bricks?.dispose(); this.carpet?.dispose(); for (const m of [...this.shapes.values(), ...this.materials]) m.dispose(); }
 }

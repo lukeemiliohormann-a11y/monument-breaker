@@ -131,6 +131,12 @@ describe('Sprengen und Raeumen', () => {
     expect(e.forecast().transport).toBeCloseTo(before + e.suction() * balance.hose.share + robots + e.beltRate() * balance.belt.share);
     expect(e.capacity()).toBe(bag);
   });
+  it('was die Geraete einbringen, steigt mit jedem Kauf', () => {
+    const e = new Economy(); e.building = 1;
+    expect(e.machineIncome()).toBe(0);
+    let last = 0;
+    for (const id of ['raeumroboter', 'ladeflaeche', 'foerderband', 'werkstatt_niveau'] as const) { e.levels[id]++; expect(e.machineIncome(), id).toBeGreaterThan(last); last = e.machineIncome(); }
+  });
   it('schwerer Sandstein bremst die Geraete im gleichen Mass wie die Schlaege', () => {
     const e = new Economy();
     e.tools = ['teeloeffel', 'schuttsauger'];

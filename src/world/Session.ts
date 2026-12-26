@@ -65,6 +65,8 @@ export class Session {
   view = { yaw: 0, pitch: 0 };
   private events: WorldEvent[] = [];
   /** Sekunden seit dem letzten Schlag */
+  /** Was der Spieler zuletzt mit der Hand getroffen hat */
+  private work: { part: number; time: number; from: Vec3 } | null = null;
   private ready = 9;
   /** Verkaeufe je Weg, zu einzelnen Meldungen gebuendelt */
   private sales = new Map<Seller, { amount: number; gain: number; wait: number; pos: Vec3 }>();
@@ -96,7 +98,7 @@ export class Session {
     this.view.yaw = this.site.yaw ?? 0;
     this.crew = new Crew(this.sim, this.site.crew);
     this.arsenal = new Arsenal(this.sim.economy, this.physics);
-    this.fleet = new Fleet(this.sim, this.heaps, () => this.obstacles(), () => this.raised(), this.site.half);
+    this.fleet = new Fleet(this.sim, this.heaps, () => this.obstacles(), () => this.raised(), this.site.half, () => this.belts());
     this.raiseChutes();
     this.physics.step(STEP, { events: [], heaps: [], crushed: [] });
     if (!save) return;
@@ -171,7 +173,7 @@ export class Session {
     if (input.trigger) this.arsenal.ignite(this.events);
     this.arsenal.step(STEP, (id) => sim.graph.isStanding(id), (at, tool, dir, share) => this.explode(at, tool, dir, out, share), sim.economy.levels.zielfernrohr ? (at, dir) => this.homing(at, dir) : undefined);
     this.aftershocks(out);
-    this.crew.step(STEP, this.crewTempo(), (part, damage) => this.crewHit(part, damage, out));
+    this.crew.step(STEP, this.crewTempo(), this.helping(), (part, damage) => this.crewHit(part, damage, out));
     this.throwCharges(out);
     this.chisels.step(STEP, sim.economy.diggers(), (part, seconds, from) => this.chisel(part, seconds, from, out));
     this.drive(input, out);
@@ -422,6 +424,11 @@ export class Session {
     }
   }
 
+  /** Womit der Spieler gerade beschaeftigt ist, solange er in der Naehe bleibt */
+  private helping() {
+    const { work, player: { pos } } = this;
+    return work && this.sim.time - work.time < balance.crew.join && distance(nearestOnPart(this.sim.graph.parts[work.part], pos), pos) < balance.crew.near ? { part: work.part, from: work.from } : null;
+  }
   private crewTempo() {
     const { economy } = this.sim;
     return (economy.trait('ausbildung', 1) ? T.ausbildung.tempo : 1) * (economy.levels.loeffelgarde && economy.tool === 'teeloeffel' ? T.loeffelgarde.tempo : 1);
@@ -474,11 +481,13 @@ export class Session {
   }
 
   private crewHit(id: number, damage: number, out: PhysicsOutput) {
-    const r = this.sim.hurt(id, damage);
+    const helped = !this.sim.graph.isFree(id), p = this.sim.graph.parts[id];
+    const r = this.sim.hurt(id, helped ? Math.min(damage, p.hp - p.maxHp * balance.statics.crackedAt * 0.98) : damage);
     if (!r) return;
-    const p = this.sim.graph.parts[id];
-    this.heaps.add(add(p.pos, [0, p.halfExtents[1] + 0.05, p.halfExtents[2] + 0.2]), r.substance, -1);
-    this.events.push({ type: 'crew', pos: add(p.pos, [0, p.halfExtents[1], 0]), material: p.material });
+    const at: Vec3 = helped ? nearestOnPart(p, add(this.work!.from, [0, 1.1, 0])) : add(p.pos, [0, p.halfExtents[1], 0]);
+    this.heaps.add(helped ? add(at, scale(sub(this.work!.from, at), 0.2)) : add(p.pos, [0, p.halfExtents[1] + 0.05, p.halfExtents[2] + 0.2]), r.substance, -1);
+    this.events.push({ type: 'crew', pos: at, material: p.material });
+    if (r.cracked) this.events.push({ type: 'cracked', part: id, pos: at, material: p.material });
     if (r.broke) {
       this.rubble(id, r.rest, out, 0.4, this.fall(r.rest));
       this.shocks.pop();
@@ -548,6 +557,8 @@ export class Session {
     const bearing = graph.parts[part].row !== null, spoon = tool === 'teeloeffel', M = tool === 'hammer' ? 'meister_hammer' : null;
     const r = sim.strike(part, power * this.frail(part, tool) * (spoon && bearing && economy.trait('meister_teeloeffel', 1) ? T.teeloeffel.bearing : 1) * (M && loaded && economy.trait(M, 1) ? T.hammer.charge : 1));
     if (!r) return;
+    if (this.work?.part !== part) this.work = { part, time: sim.time, from: [...this.player.pos] };
+    this.work.time = sim.time;
     const p = graph.parts[part];
     const pos = nearestOnPart(p, aim.pos);
     this.events.push({ type: 'hit', part, pos, normal: aim.normal, material: p.material, damage: r.damage, substance: r.substance, weak, crit: r.crit, power, tool });

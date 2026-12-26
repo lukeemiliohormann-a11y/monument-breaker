@@ -2,6 +2,7 @@ import balance from '../data/balance.json';
 import type { Vec3 } from '../sim/part';
 import type { Simulation } from '../sim/Simulation';
 import type { WorldEvent } from './events';
+import { beltSpot, type Belt } from './belts';
 import type { Chunk, Heap, Heaps } from './Heaps';
 import { Roads, type Box } from './Roads';
 
@@ -11,6 +12,8 @@ type Task = 'frei' | 'hin' | 'laden' | 'zurueck' | 'kippen';
 /** Raeumroboter. Die Ladung liegt als Brocken in `Heaps.flying` und zaehlt damit weiter zu den Haufen. */
 export interface Robot {
   pos: Vec3; from: Vec3; yaw: number; yawFrom: number; task: Task; heap: Heap | null; wait: number; path: [number, number][]; cargo: Chunk[];
+  /** Wohin er kippt: aufs Band oder in die Rutsche */
+  drop: { at: Vec3; belt: Belt | null } | null;
   /** Geladene Substanz */
   readonly load: number;
   /** 0 am Boden, 1 zum Kippen gehoben, nur fuer die Anzeige */
@@ -26,7 +29,7 @@ export class Fleet {
   private speed = R.speed;
   private skip = new Map<number, number>();
 
-  constructor(private sim: Simulation, private heaps: Heaps, private solid: () => Iterable<Box>, private chutes: () => Vec3[], half: readonly [number, number]) {
+  constructor(private sim: Simulation, private heaps: Heaps, private solid: () => Iterable<Box>, private chutes: () => Vec3[], half: readonly [number, number], private belts: () => Belt[] = () => []) {
     this.roads = new Roads(half, R.width, 1);
   }
 
@@ -40,7 +43,7 @@ export class Fleet {
     const way = spot ? this.roads.path(spot.cell, x, z).at(-1) : null;
     const pos: Vec3 = way ? [way[0], 0, way[1]] : [x + Math.sin(turn) * 2.6, 0, z + Math.cos(turn) * 2.6];
     const cargo: Chunk[] = [];
-    this.list.push({ pos, from: pos, yaw: turn, yawFrom: turn, task: 'frei', heap: null, wait: 0, path: [], cargo, lift: 0, fill: 0, get load() { return cargo.reduce((a, c) => a + c.amount, 0); } });
+    this.list.push({ pos, from: pos, yaw: turn, yawFrom: turn, task: 'frei', heap: null, wait: 0, path: [], cargo, drop: null, lift: 0, fill: 0, get load() { return cargo.reduce((a, c) => a + c.amount, 0); } });
   }
 
   step(dt: number, player: Vec3, sold: (amount: number, gain: number, at: Vec3) => void, events: WorldEvent[]) {
@@ -80,8 +83,9 @@ export class Fleet {
       for (const o of this.list) if (o !== r && o.heap) taken.set(o.heap, (taken.get(o.heap) ?? 0) + room - o.load);
       for (const h of this.heaps.list) {
         const left = h.amount - (taken.get(h) ?? 0);
-        if (!h.resting || h.pos[1] > R.reachUp || left <= 1e-3 || (this.skip.get(h.id) ?? 0) > now) continue;
-        const spot = this.roads.near(h.pos[0], h.pos[2], R.reach);
+        if (!h.resting || h.pos[1] > R.stretchUp || left <= 1e-3 || (this.skip.get(h.id) ?? 0) > now) continue;
+        // Was zwischen Sockeln oder auf einem Absatz liegt, holt der lange Arm
+        const spot = (h.pos[1] > R.reachUp ? null : this.roads.near(h.pos[0], h.pos[2], R.reach)) ?? this.roads.near(h.pos[0], h.pos[2], R.stretch);
         if (!spot) { this.skip.set(h.id, now + R.skipSeconds); continue; }
         if (load > 0 && spot.way > R.near) continue;
         // Kleine Haufen lohnen nur, wenn sie am Weg liegen
@@ -92,8 +96,9 @@ export class Fleet {
     if (best) { r.heap = best.heap; r.task = 'hin'; r.path = this.roads.path(best.cell, r.pos[0], r.pos[2]); return; }
     r.wait = R.idleSeconds;
     if (load <= 0) return;
-    const home = this.chutes().map(([x, , z]) => this.roads.near(x, z, R.dumpReach)).filter((s) => s !== null).sort((a, b) => a.way - b.way)[0];
-    if (home) { r.task = 'zurueck'; r.path = this.roads.path(home.cell, r.pos[0], r.pos[2]); }
+    const goals = [...this.chutes().map((at) => ({ at, belt: null as Belt | null })), ...this.belts().map((belt) => ({ at: beltSpot(belt, r.pos).at, belt }))];
+    const home = goals.map((g) => ({ ...g, spot: this.roads.near(g.at[0], g.at[2], R.dumpReach) })).filter((g) => g.spot !== null).sort((a, b) => a.spot!.way - b.spot!.way)[0];
+    if (home) { r.task = 'zurueck'; r.drop = home; r.path = this.roads.path(home.spot!.cell, r.pos[0], r.pos[2]); }
   }
 
   private face(r: Robot, x: number, z: number, dt: number) {
@@ -107,7 +112,7 @@ export class Fleet {
     while (r.path.length && Math.hypot(r.path[0][0] - r.pos[0], r.path[0][1] - r.pos[2]) < 0.06) r.path.shift();
     const next = r.path[0];
     if (!next) {
-      const goal = r.task === 'hin' ? r.heap!.pos : this.chutes().slice().sort((a, b) => Math.hypot(a[0] - r.pos[0], a[2] - r.pos[2]) - Math.hypot(b[0] - r.pos[0], b[2] - r.pos[2]))[0];
+      const goal = r.task === 'hin' ? r.heap!.pos : r.drop!.at;
       if (Math.hypot(goal[0] - r.pos[0], goal[2] - r.pos[2]) > 0.15 && this.face(r, goal[0], goal[2], dt) > 0.12) return;
       r.task = r.task === 'hin' ? 'laden' : 'kippen';
       r.wait = r.task === 'laden' ? R.loadSeconds : R.unloadSeconds;
@@ -138,6 +143,15 @@ export class Fleet {
 
   private dump(r: Robot, sold: (amount: number, gain: number, at: Vec3) => void) {
     let amount = 0, gain = 0;
+    const belt = r.drop?.belt;
+    r.drop = null;
+    if (belt) {
+      for (const c of r.cargo) this.heaps.ride(c, belt);
+      r.cargo.length = 0;
+      r.task = 'frei';
+      r.wait = 0;
+      return;
+    }
     for (const c of r.cargo) { const s = this.sim.sellLoose(c.amount, c.chain); if (s) { amount += s.amount; gain += s.gain; } this.heaps.drop(c); }
     r.cargo.length = 0;
     r.task = 'frei';

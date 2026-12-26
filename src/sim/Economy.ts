@@ -166,6 +166,15 @@ export class Economy {
   magnetRadius() { return balance.player.magnetRadius * N.truemmermagnet.effect ** this.levels.truemmermagnet; }
   chutes() { return 1 + this.levels.schuttrutsche; }
 
+  /** Was alle Geraete zusammen je Sekunde wegschaffen, solange genug Schutt liegt. `share` ist mit dem Bot gemessen: Baender und Roboter finden nicht immer Schutt. */
+  machines() {
+    const b = this.site();
+    return ((this.robots() * this.robotLoad()) / balance.robot.cycle) * balance.robot.share + this.beltRate() * balance.belt.share + ('basin' in b ? this.bargeRate() * balance.barge.share : 0)
+      + ('yard' in b ? this.truckRate() * balance.truck.share : 0);
+  }
+  /** Dasselbe in Euro, fuer die Anzeige */
+  machineIncome() { return this.machines() * this.site().value * this.proceeds(); }
+
   /** Prognose fuer Balance-Test, Wartezeiten und Engpass. `skill` ist der Anteil der moeglichen Schlaege. */
   forecast(skill = 1) {
     const b = this.site();
@@ -176,12 +185,9 @@ export class Economy {
       + N.schwerer_aufprall.effect * this.levels.schwerer_aufprall + ('yard' in b && !('arches' in b) ? N.resonanz.effect * this.levels.resonanz : 0) + ('arches' in b ? balance.thrust.worth * this.levels.bogenschub : 0);
     const digging = 'arches' in b ? this.diggers() * this.diggerDamage() * balance.digger.share : 0;
     const power = (((hand + crew) * this.workshop() + digging) * (balance.economy.collapseBase + collapse)) / b.hardness;
-    // `share` ist mit dem Bot gemessen: Baender und Roboter finden nicht immer Schutt, der Schlauch braucht beide Haende
-    const machines = ((this.robots() * this.robotLoad()) / balance.robot.cycle) * balance.robot.share + this.beltRate() * balance.belt.share + ('basin' in b ? this.bargeRate() * balance.barge.share : 0)
-      + ('yard' in b ? this.truckRate() * balance.truck.share : 0);
-    // Laufen oder fahren: Wer am Steuer sitzt, traegt nichts
+    // Der Schlauch braucht beide Haende. Laufen oder fahren: Wer am Steuer sitzt, traegt nichts
     const driven = (this.loaderLoad() / balance.loader.cycle) * balance.loader.share;
-    const transport = Math.max(this.transport() + this.suction() * balance.hose.share, driven) + machines;
+    const transport = Math.max(this.transport() + this.suction() * balance.hose.share, driven) + this.machines();
     return { power, transport, income: Math.min(power, transport) * b.value * this.proceeds(), removal: Math.min(power, Math.max(transport, power / 2)) };
   }
   /** Sekunden, bis das Geld reicht */

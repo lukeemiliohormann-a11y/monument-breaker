@@ -84,12 +84,15 @@ export class Simulation {
   crewTarget(from: Vec3, taken: number[]) {
     let best = -1, near = Infinity;
     for (const p of this.graph.parts) {
-      if (taken.includes(p.id) || !this.graph.isFree(p.id)) continue;
+      if (!this.graph.isFree(p.id) || taken.filter((id) => id === p.id).length >= balance.crew.team) continue;
       const d = Math.hypot(p.pos[0] - from[0], (p.pos[1] - from[1]) * 2, p.pos[2] - from[2]);
       if (d < near) { near = d; best = p.id; }
     }
     return best;
   }
+
+  /** Am Teil des Spielers schlaegt der Lehrling nur mit, solange es seine Last noch sicher traegt */
+  crewMayHelp(id: number) { return this.graph.isStanding(id) && (this.graph.isFree(id) || (this.graph.stress(id) < balance.crew.care && this.graph.parts[id].hp > this.graph.parts[id].maxHp * balance.statics.crackedAt)); }
 
   // Statik
 

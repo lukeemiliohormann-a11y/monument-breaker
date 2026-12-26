@@ -7,7 +7,7 @@ import * as format from './format';
 import { icon } from './icons';
 
 export interface HudState {
-  money: number; income: number; standing: number; backpack: number; capacity: number;
+  money: number; income: number; machines: number; standing: number; backpack: number; capacity: number;
   aim: 'none' | 'part' | 'weak'; active: boolean; film: boolean; building: BuildingId; gateOpen: boolean;
   tools: readonly ToolId[]; tool: ToolId; limit: 'hand' | 'transport'; charge: number;
   /** Vorrat je Sprengwaffe, der Bruchteil ist der naechste Schuss */
@@ -36,7 +36,7 @@ export class Hud {
   constructor(parent: HTMLElement) {
     this.root.className = 'hud';
     this.root.innerHTML = `
-      <div class="purse"><b data-id="money">0</b><span data-id="income"></span><span data-id="limit"></span></div>
+      <div class="purse"><b data-id="money">0</b><span data-id="income"></span><span data-id="machines" hidden></span><span data-id="limit"></span></div>
       <div class="site"><span data-id="name"></span><i><u data-id="bar"></u></i><b data-id="left"></b></div>
       <div class="dot" data-id="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 23 21H1z"/><path class="crack" d="m12.6 8-2 4.4 3 2.2-2 4.4"/></svg></div>
       <div class="weak" data-id="weak">${t('weak')}</div>
@@ -66,7 +66,9 @@ export class Hud {
     this.shownMoney += (s.money - this.shownMoney) * Math.min(1, dt * 11);
     if (Math.abs(s.money - this.shownMoney) < 0.5) this.shownMoney = s.money;
     this.text('money', format.money(Math.floor(this.shownMoney + 1e-6)));
-    this.text('income', `+${format.rate(s.income)} €${t('perSecond')}`);
+    this.text('income', `+${format.rate(s.income)} €${t('perSecond')} ${t('lately')}`);
+    this.text('machines', `${t('machines')} ${format.rate(s.machines)} €${t('perSecond')}`);
+    this.el.machines.hidden = s.machines <= 0;
     this.text('left', `${format.percent(s.standing)} ${t('left')}`);
     this.text('limit', `${t('limitedBy')}: ${t(s.limit === 'hand' ? 'limitHand' : 'limitTransport')}`);
     const slots = [...s.tools, s.tool, ...s.ammo.map((a) => a.shots)].join();

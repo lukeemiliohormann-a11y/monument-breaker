@@ -68,7 +68,12 @@ const PLACE = `${DEFORM}
     vCoat = aCoat;
   #endif
   vUp = (instanceMatrix * vec4(transformed, 1.0)).y;
-  vFrame = normalMatrix * mat3(instanceMatrix[0].xyz / size.x, instanceMatrix[1].xyz / size.y, instanceMatrix[2].xyz / size.z);`;
+  vFrame = normalMatrix * mat3(instanceMatrix[0].xyz / size.x, instanceMatrix[1].xyz / size.y, instanceMatrix[2].xyz / size.z);
+  // Schutt hat keine Kollision. Ein Brocken, in dem die Kamera steckte, weicht so weit zurueck, dass er sie nie umschliesst.
+  if (aShape.x > 1.5) {
+    float wide = 0.62 * max(size.x, max(size.y, size.z));
+    if (wide < 1.6) transformed *= clamp((distance(cameraPosition, instanceMatrix[3].xyz) - 0.3) / wide, 0.0, 1.0);
+  }`;
 
 const COMMON = `#include <common>
   precision highp sampler3D;

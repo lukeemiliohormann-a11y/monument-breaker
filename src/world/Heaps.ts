@@ -17,9 +17,9 @@ export interface Heap { readonly id: number; pos: Vec3; from: Vec3; amount: numb
   drop: number }
 /** Wohin loser Schutt unterwegs ist: in den Rucksack, durch den Schlauch, aufs Band oder in der Schaufel eines Roboters */
 export type Way = 'rucksack' | 'schlauch' | 'band' | 'schaufel' | 'kahn' | 'kipper';
-export interface Chunk { readonly id: number; amount: number; chain: number; copper: number; start: Vec3; pos: Vec3; from: Vec3; t: number; duration: number; readonly way: Way;
+export interface Chunk { readonly id: number; amount: number; chain: number; copper: number; start: Vec3; pos: Vec3; from: Vec3; t: number; duration: number; way: Way;
   /** Erst ein Satz aufs Band, dann faehrt es mit zur Rutsche. Alles andere folgt dem Spieler oder dem Roboter. */
-  readonly ride: { on: Vec3; to: Vec3; seconds: number } | null }
+  ride: { on: Vec3; to: Vec3; seconds: number } | null }
 type Sold = (amount: number, gain: number, by: 'schlauch' | 'band' | 'kahn' | 'kipper', at: Vec3) => void;
 
 /** Liegender Schutt. Haufen sind keine Physikkoerper, sie sacken nur auf die naechste Flaeche. */
@@ -121,13 +121,23 @@ export class Heaps {
     belt.wait = C.pause;
     const near = belts.flatMap((b) => this.list.filter((h) => h.resting && h.amount > 0 && h.pos[1] < 4).map((h) => ({ h, b, spot: beltSpot(b, h.pos) })))
       .filter(({ spot, b }) => spot.off < b.reach).sort((a, b) => a.spot.off - b.spot.off);
-    for (const { h, b, spot } of near.slice(0, 2 * belts.length)) {
+    for (const { h, b, spot } of near.slice(0, C.grabs * belts.length)) {
       const n = Math.min(h.amount, belt.due);
       if (n <= 1e-9) break;
-      this.send(h, n, 'band', Math.max(0.3, spot.off / C.hop), { on: spot.at, to: [b.chute[0] + b.dir[0] * b.from, C.height + C.rise, b.chute[2] + b.dir[1] * b.from], seconds: spot.s / C.speed });
+      this.send(h, n, 'band', Math.max(0.3, spot.off / C.hop), this.track(b, spot));
       belt.due -= n;
     }
     belt.due = 0;
+  }
+
+  private track(b: Belt, spot: { s: number; at: Vec3 }): Chunk['ride'] {
+    const C = balance.belt;
+    return { on: spot.at, to: [b.chute[0] + b.dir[0] * b.from, C.height + C.rise, b.chute[2] + b.dir[1] * b.from], seconds: spot.s / C.speed };
+  }
+  /** Ein Roboter kippt seine Schaufel aufs Band */
+  ride(c: Chunk, b: Belt) {
+    const spot = beltSpot(b, c.pos);
+    Object.assign(c, { way: 'band', start: c.pos, from: c.pos, t: 0, duration: Math.max(0.3, spot.off / balance.belt.hop), ride: this.track(b, spot) } satisfies Partial<Chunk>);
   }
 
   /** Der Greifer eines Lastkahns oder Muldenkippers nimmt einen Teil des Haufens an Bord, dort wird er verkauft */

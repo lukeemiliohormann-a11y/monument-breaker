@@ -11,6 +11,8 @@ const TEXT = {
   needsDesktop: ['Das Spiel braucht Maus und Tastatur. Öffne diese Seite an einem Computer.', 'This game needs a mouse and keyboard. Open this page on a computer.'],
   noGraphics: ['Das Spiel konnte nicht starten. Es braucht einen aktuellen Browser mit eingeschalteter Grafikbeschleunigung (WebGL 2).', 'The game could not start. It needs a current browser with graphics acceleration (WebGL 2) turned on.'],
   perSecond: ['/s', '/s'],
+  lately: ['(letzte 30 s)', '(last 30 s)'],
+  machines: ['Geräte schaffen', 'Machines manage'],
   left: ['übrig', 'left'],
   full: ['Rucksack voll. Ab zur Schuttrutsche.', 'Backpack full. Off to the rubble chute.'],
   board: ['Einsteigen', 'Get in'], alight: ['Aussteigen', 'Get out'],
