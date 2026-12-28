@@ -43,10 +43,16 @@ export class Labels {
     }
   }
 
+  /** Was ein zerschlagener Brocken oder ein Einsturz gerade eingebracht hat */
+  cash(pos: Vec3, gain: number, size: number) {
+    this.show(pos, [0, 1, 0], `+${gain.toLocaleString(locale(), { notation: 'compact', maximumSignificantDigits: 3 })} €`, size, false);
+  }
   damage(pos: Vec3, normal: Vec3, amount: number, size: number, crit: boolean) {
-    const f = this.free[this.next++ % POOL];
     const text = amount.toLocaleString(locale(), { maximumFractionDigits: 1, minimumFractionDigits: amount < 10 ? 1 : 0 });
-    const label = crit ? `${text}!` : text;
+    this.show(pos, normal, crit ? `${text}!` : text, size, crit);
+  }
+  private show(pos: Vec3, normal: Vec3, label: string, size: number, crit: boolean) {
+    const f = this.free[this.next++ % POOL];
     f.ctx.clearRect(0, 0, 160, 80);
     f.ctx.font = '700 58px "Barlow Condensed", sans-serif';
     f.ctx.textAlign = 'center'; f.ctx.textBaseline = 'middle';

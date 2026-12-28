@@ -35,11 +35,11 @@ describe('Knoten ab dem Kolosseum', () => {
     expect(d.hitDamage()).toBeCloseTo(plain.hitDamage() * N.diamantmeissel.effect);
     expect(d.diggerDamage()).toBeCloseTo(plain.diggerDamage() * N.diamantmeissel.effect);
   });
-  it.each([1, 0.75, 0.5])('bei %d Schlagleistung dauert das Kolosseum 45 bis 80 Minuten, jeder neue Knoten lohnt sich', (skill) => {
+  it.each([1, 0.75, 0.5])('bei %d Schlagleistung dauert das Kolosseum 25 bis 50 Minuten, jeder neue Knoten lohnt sich', (skill) => {
     const run = forecastRun(skill);
     console.log(`Kolosseum ${skill}: ${run.minutes.map((m) => m.toFixed(1)).join(' / ')} min, laengste Wartezeit ${run.longestWait} s, ${run.bought.length} Kaeufe`);
-    expect(run.minutes[4]).toBeGreaterThanOrEqual(45);
-    expect(run.minutes[4]).toBeLessThanOrEqual(80);
+    expect(run.minutes[4]).toBeGreaterThanOrEqual(25);
+    expect(run.minutes[4]).toBeLessThanOrEqual(50);
     expect(run.longestWait).toBeLessThan(600);
     for (const id of fresh) expect(run.bought, id).toContain(id);
   }, 90_000);

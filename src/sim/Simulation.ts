@@ -5,6 +5,7 @@ import { buildKristallpalast } from './buildings/kristallpalast';
 import { buildLeuchtturm } from './buildings/leuchtturm';
 import { buildTor } from './buildings/tor';
 import { ChainTracker } from './ChainTracker';
+import { Combo } from './Combo';
 import { Economy, type BuildingId } from './Economy';
 import { Ledger } from './Ledger';
 import type { PartDef, Vec3 } from './part';
@@ -21,6 +22,7 @@ export class Simulation {
   readonly graph: StructuralGraph;
   readonly ledger: Ledger;
   readonly chains: ChainTracker;
+  readonly combo = new Combo();
   readonly rng: Rng;
   readonly def;
   time = 0;
@@ -113,7 +115,40 @@ export class Simulation {
     return rest;
   }
   substanceOf(id: number) { return this.graph.parts[id].hp / this.def.hardness; }
-  recordFall(substance: number) { return this.chains.add(substance, this.time); }
+  /** Ein Teil faellt. Steigt die Kette dabei, wird fuer schon Ausgezahltes nachgezahlt. */
+  recordFall(substance: number) {
+    const r = this.chains.add(substance, this.time);
+    return { ...r, extra: r.owed > 0 ? this.pay(0, r.owed * this.def.value).gain : 0 };
+  }
+  /** Was aufschlaegt, wird zum groesseren Teil sofort zu Geld, der Rest bleibt als Schutt liegen */
+  land(amount: number, chain: number) {
+    const sold = chain < 0 ? 0 : amount * balance.collapse.cash;
+    this.ledger.move('falling', 'heaps', amount - sold);
+    if (sold <= 0) return null;
+    this.ledger.move('falling', 'sold', sold);
+    const c = this.chains.chains[chain];
+    c.cashed = (c.cashed ?? 0) + sold;
+    return this.streak(sold, sold * this.def.value * this.chains.bonus(chain));
+  }
+  /** Zerschlagener Schutt ist sofort verkauft */
+  shatter(amount: number, chain: number) {
+    if (amount <= 0) return null;
+    this.ledger.move('heaps', 'sold', amount);
+    return this.streak(amount, amount * this.def.value * this.chains.bonus(chain));
+  }
+  /** Einsturz und Zerschlagen zahlen mit dem Faktor der laufenden Kette */
+  private streak(amount: number, gain: number) {
+    const r = this.pay(amount, gain * this.combo.factor(this.time));
+    this.combo.earn(r.gain);
+    return r;
+  }
+  /** Ein Einsturz des Spielers. Meldet den neuen Stand, wenn er zaehlt. */
+  extend() {
+    if (!this.combo.hit(this.time)) return null;
+    const { count } = this.combo, { records } = this.economy, record = count > (records[this.building] ?? 0);
+    if (record) records[this.building] = count;
+    return { count, factor: this.combo.factor(this.time), record };
+  }
 
   // Transport und Verkauf
 

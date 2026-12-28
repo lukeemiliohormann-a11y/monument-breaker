@@ -25,6 +25,12 @@ export class Bot {
   private dirt: Vec3 | null = null;
   private stuck = 0;
   private climb = false;
+  /** Ab diesem Verhaeltnis schlaegt er zu, statt zu tragen. Den Radlader zaehlt er dreifach, damit er ihn nicht stehen laesst, sobald er einen Hammer hat. */
+  static EAGER = 1;
+  /** Haufen, die er nicht trifft, etwa hinter einer Kante, laesst er eine Weile aus */
+  private crushing = false;
+  private missed = new Map<number, number>();
+  private pick = { id: -1, sold: 0, since: 0 };
   private skip = new Map<number, number>();
   /** Gekauft wird wie an der Werkbank, sobald das Geld reicht */
   readonly bought: { id: ItemId; at: number }[] = [];
@@ -63,6 +69,7 @@ export class Bot {
   /** Was gerade in die Hand gehoert: geladenes Sprengzeug zuerst, sonst das staerkste Handwerkzeug, zum Raeumen der Sauger */
   private grip(): ToolId {
     const { economy } = this.s.sim;
+    if (this.goal === 'sammeln' && this.crushing) return this.maul();
     if (this.goal !== 'schlagen') return this.sucks() ? 'schuttsauger' : economy.tool;
     if (this.s.charges.length) return 'dynamit';
     for (const id of ['panzerfaust', 'dynamit'] as const) if (economy.tools.includes(id) && this.s.ammo(id).ready >= (id === 'dynamit' ? this.s.ammo(id).shots : 1)) return id;
@@ -71,6 +78,14 @@ export class Bot {
   }
   /** Der Sauger lohnt sich, sobald er mehr schafft als das Laufen */
   private sucks() { const e = this.s.sim.economy; return e.suction() > e.transport(); }
+
+  /** Zum Zerschlagen das staerkste Handwerkzeug, das nicht schaufelt */
+  maul(): ToolId {
+    const { economy } = this.s.sim, rate = (id: ToolId) => economy.smashRate(id);
+    return economy.tools.filter((id) => !economy.blast(id) && id !== 'suppenkelle' && id !== 'schuttsauger').sort((a, b) => rate(b) - rate(a))[0];
+  }
+  /** Zerschlagen lohnt sich, sobald es mehr schafft als Tragen, Saugen und Fahren */
+  private smashes() { const e = this.s.sim.economy; return e.smashRate(this.maul()) > Bot.EAGER * Math.max(e.transport(), e.suction(), this.s.loader ? (3 * e.loaderLoad()) / balance.loader.cycle : 0); }
 
   // Radlader
 
@@ -133,7 +148,12 @@ export class Bot {
     }
     if (this.climb && this.goal === 'fahren') { input.enter = true; this.climb = false; return input; }
     s.selectTool(this.grip());
-    if (this.goal === 'sammeln' && this.dirt && this.sucks()) {
+    if (this.goal === 'sammeln' && this.dirt && this.crushing) {
+      look = [this.dirt[0], this.dirt[1] + 0.15, this.dirt[2]];
+      input.attack = distance(look, s.player.eye()) < balance.player.reach + 0.3;
+      if (s.sim.ledger.sold > this.pick.sold + 1e-6) { this.pick.sold = s.sim.ledger.sold; this.pick.since = s.sim.time; }
+      if (input.attack && s.sim.time - this.pick.since > 2.5) { this.missed.set(this.pick.id, s.sim.time + 90); this.pick.since = s.sim.time; this.think = 0; }
+    } else if (this.goal === 'sammeln' && this.dirt && this.sucks()) {
       look = this.dirt;
       input.attack = true;
     }
@@ -165,7 +185,11 @@ export class Bot {
     const auto = sim.autoCollect();
     const loose = heaps.list.filter((h) => h.resting && h.amount > 0.05);
     const pending = heaps.flying.length > 0;
-    const full = sim.free() < sim.capacity() * 0.04 && !this.sucks();
+    // Was hoch oben liegt, trifft er nicht, das holt der Magnet
+    const near = !this.smashes() ? [] : loose.filter((h) => h.pos[1] < 1.4 && !((this.missed.get(h.id) ?? 0) > sim.time))
+      .map((h) => ({ h, at: this.stand(h.pos[0], h.pos[2], Math.sqrt(Math.max(0.3, (balance.player.reach - 0.2) ** 2 - (h.pos[1] - 1.5) ** 2))) })).filter((r) => r.at).sort((a, b) => a.at!.steps - b.at!.steps);
+    this.crushing = near.length > 0;
+    const full = sim.free() < sim.capacity() * 0.04 && !this.sucks() && !near.length;
     const chute = Math.hypot(player.pos[0] - target[0], player.pos[2] - target[2]);
     if (this.goal === 'verkaufen' && sim.ledger.backpack > 0.01) { this.go(target[0], target[2], 2); return; }
     const first = sim.ledger.sold === 0 && sim.ledger.backpack >= 13;
@@ -173,6 +197,17 @@ export class Bot {
       this.goal = 'verkaufen';
       this.go(target[0], target[2], 2);
       return;
+    }
+    if (near.length) {
+      const sum = near.reduce((a, r) => a + r.h.amount, 0);
+      if (!auto && (sum > sim.economy.smashRate(this.maul()) * 3 || this.goal === 'sammeln' || sim.ledger.standing < sim.crumb)) {
+        this.goal = 'sammeln';
+        this.dirt = near[0].h.pos;
+        if (this.pick.id !== near[0].h.id) this.pick = { id: near[0].h.id, sold: sim.ledger.sold, since: sim.time };
+        this.route = distance(this.dirt, player.eye()) < balance.player.reach - 0.1 ? [] : this.path(near[0].at!.cell);
+        return;
+      }
+      this.dirt = null;
     }
     if (this.hauls()) {
       const L = this.s.loader!, sum = this.low().reduce((a, h) => a + h.amount, 0), way = Math.hypot(L.pos[0] - player.pos[0], L.pos[2] - player.pos[2]);

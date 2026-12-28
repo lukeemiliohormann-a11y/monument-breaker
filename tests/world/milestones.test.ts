@@ -37,7 +37,9 @@ it('zahlt je zehn Prozent genau einmal eine Praemie, auch nach Speichern und Lad
   breakUntil(s, 0.86);
   const first = marks(s);
   expect(first[0].step).toBeGreaterThanOrEqual(1);
-  const paid = s.sim.money;
+  // Der Einsturz selbst zahlt seinen Teil sofort aus, alles Weitere sind Praemien
+  const fallen = () => s.sim.chains.chains.reduce((a, c, i) => a + (c.cashed ?? 0) * s.sim.chains.bonus(i), 0) * s.sim.def.value;
+  const paid = s.sim.money - fallen();
   expect(paid).toBeCloseTo(first.reduce((a, m) => a + m.gain, 0));
   expect(paid).toBeCloseTo(first.at(-1)!.step * 0.005 * 6100);
 
@@ -49,5 +51,5 @@ it('zahlt je zehn Prozent genau einmal eine Praemie, auch nach Speichern und Lad
   breakUntil(s, -1);
   advance(s, 1);
   expect(marks(s).at(-1)!.step).toBe(10);
-  expect(s.sim.money).toBeCloseTo(10 * 0.005 * 6100);
+  expect(s.sim.money - fallen()).toBeCloseTo(10 * 0.005 * 6100);
 });

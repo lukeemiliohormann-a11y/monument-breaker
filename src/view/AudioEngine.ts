@@ -299,6 +299,13 @@ export class AudioEngine {
     const semis = PENTATONIC[n % 5] + 12 * Math.floor(n / 5);
     this.play('chime', 0.2, { rate: 0.75 * 2 ** (semis / 12), wet: 0.3 });
   }
+  /** Geld aus einem Einsturz. Je laenger die Kette, desto hoeher klingt es. */
+  payout(streak: number) {
+    this.play('coin', 0.24, { rate: 0.8, wet: 0.4, gap: 0.3 });
+    if (streak < 2) return;
+    const n = Math.min(streak - 2, 14);
+    this.play('chime', 0.3, { rate: 0.75 * 2 ** ((PENTATONIC[n % 5] + 12 * Math.floor(n / 5)) / 12), wet: 0.45, gap: 0.12 });
+  }
   sell(share: number) { this.play('coin', 0.26, { rate: 0.85 + share * 0.5, wet: 0.2, gap: 0.05 }); }
   finish() { [0, 4, 7, 12, 16].forEach((s, i) => setTimeout(() => this.play('coin', 0.4, { rate: 0.75 * 2 ** (s / 12), wet: 0.7 }), i * 130)); }
   footstep() { this.play('step', 0.2, { rate: 0.9 + Math.random() * 0.2 }); }

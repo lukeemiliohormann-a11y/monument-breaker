@@ -51,11 +51,11 @@ describe('Knoten ab dem Leuchtturm', () => {
     expect([1, 3, 4, 7, 8].map((l) => at({ lastkahn: l }).barges())).toEqual([1, 1, 2, 3, 3]);
     expect(at({ lastkahn: 1 }).forecast().transport).toBeGreaterThan(at({}).forecast().transport);
   });
-  it.each([1, 0.75, 0.5])('bei %d Schlagleistung dauert der Leuchtturm 45 bis 80 Minuten', (skill) => {
+  it.each([1, 0.75, 0.5])('bei %d Schlagleistung dauert der Leuchtturm 25 bis 50 Minuten', (skill) => {
     const run = forecastRun(skill);
     console.log(`Leuchtturm ${skill}: ${run.minutes[2].toFixed(1)} min, laengste Wartezeit ${run.longestWait} s, ${run.bought.length} Kaeufe`);
-    expect(run.minutes[2]).toBeGreaterThanOrEqual(45);
-    expect(run.minutes[2]).toBeLessThanOrEqual(80);
+    expect(run.minutes[2]).toBeGreaterThanOrEqual(25);
+    expect(run.minutes[2]).toBeLessThanOrEqual(50);
     expect(run.bought).toContain('lastkahn');
   });
 });

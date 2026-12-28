@@ -56,6 +56,8 @@ export class Session {
   driving = false;
   /** Worauf der Spieler gerade zielt */
   target: { part: number; weak: boolean } | null = null;
+  /** Schutt statt Bauwerk vor dem Fadenkreuz */
+  rubbleAhead = false;
   /** Ladung des Hammers von 0 bis 1 */
   charge = 0;
   /** Aufgestellte Schuttrutschen */
@@ -84,7 +86,7 @@ export class Session {
   private shocks: { pos: Vec3; substance: number; skip: number }[] = [];
 
   constructor(building: BuildingId, seed: number, economy = new Economy(), save?: SaveGame) {
-    if (save) Object.assign(economy, { stones: 0, ...structuredClone(save.economy) });
+    if (save) Object.assign(economy, { stones: 0, records: {}, ...structuredClone(save.economy) });
     this.site = SITES[building];
     this.sim = new Simulation(building, seed, economy, save);
     this.physics = new PhysicsWorld(this.sim.graph.parts, this.site, this.sim.rng, STEP);
@@ -145,7 +147,7 @@ export class Session {
   /** Spielstand als reines Objekt. Fallende Teile stehen darin schon als Haufen. */
   snapshot(): SaveGame {
     const { sim } = this;
-    const { money, levels, tools, tool, building, stones } = sim.economy;
+    const { money, levels, tools, tool, building, stones, records } = sim.economy;
     const heaps = this.heaps.snapshot();
     for (const d of this.physics.debris) for (const p of d.pieces) {
       const at = add(d.to.pos, rotate(d.to.rot, p.offset));
@@ -153,7 +155,7 @@ export class Session {
     }
     return {
       version: SAVE_VERSION, building: sim.building, seed: sim.seed, time: sim.time,
-      economy: { money, levels: { ...levels }, tools: [...tools], tool, building, stones },
+      economy: { money, levels: { ...levels }, tools: [...tools], tool, building, stones, records: { ...records } },
       hp: sim.graph.parts.map((p) => (sim.graph.isStanding(p.id) ? p.hp : 0)), sold: sim.ledger.sold, heaps,
       bag: [...sim.bag], chains: sim.chains.chains.map((c) => ({ ...c })),
       player: { pos: this.driving ? [...this.exitSpot()] : [...this.player.pos], ...this.view },
@@ -169,6 +171,7 @@ export class Session {
     if (player.stride - this.lastStride > 1.9) { this.lastStride = player.stride; this.events.push({ type: 'step' }); }
     const out: PhysicsOutput = { events: this.events, heaps: [], crushed: [] };
 
+    this.rubbleAhead = false;
     if (this.driving) { this.target = null; this.charge = 0; this.sucking = false; } else this.attack(input, out);
     if (input.trigger) this.arsenal.ignite(this.events);
     this.arsenal.step(STEP, (id) => sim.graph.isStanding(id), (at, tool, dir, share) => this.explode(at, tool, dir, out, share), sim.economy.levels.zielfernrohr ? (at, dir) => this.homing(at, dir) : undefined);
@@ -204,7 +207,7 @@ export class Session {
       if (!sim.graph.isStanding(c.part)) continue;
       const p = sim.graph.parts[c.part];
       const rest = sim.crush(c.part);
-      this.rubble(c.part, rest, out, 1.4, this.fall(rest));
+      this.rubble(c.part, rest, out, 1.4, this.fall(rest, false));
       this.events.push({ type: 'crush', part: c.part, name: p.name, pos: p.pos, half: p.halfExtents, material: p.material });
     }
     this.bank(out);
@@ -232,18 +235,26 @@ export class Session {
   breakPart(id: number) {
     const out: PhysicsOutput = { events: this.events, heaps: [], crushed: [] };
     const rest = this.sim.crush(id);
-    this.rubble(id, rest, out, 0.4, this.fall(rest));
+    this.rubble(id, rest, out, 0.4, this.fall(rest, false));
     this.bank(out);
     this.heaps.recheck();
   }
 
   private bank(out: PhysicsOutput) {
-    for (const h of out.heaps) { this.sim.ledger.move('falling', 'heaps', h.amount); this.heaps.add(h.pos, h.amount, h.chain, h.copper ? 1 : 0); }
+    for (const h of out.heaps) {
+      const cash = this.sim.land(h.amount, h.chain);
+      if (cash) this.book('einsturz', cash.amount, cash.gain, h.pos);
+      this.heaps.add(h.pos, h.amount - (cash?.amount ?? 0), h.chain, h.copper ? 1 : 0);
+    }
     out.heaps.length = 0;
   }
 
-  private fall(substance: number) {
+  /** `own`: Der Spieler hat es ausgeloest. Lehrlinge, Bagger und springendes Glas halten keine Kette am Leben. */
+  private fall(substance: number, own = true) {
+    const next = own ? this.sim.extend() : null;
+    if (next) this.events.push({ type: 'combo', ...next });
     const r = this.sim.recordFall(substance);
+    if (r.extra) this.book('einsturz', 0, r.extra, this.player.pos);
     if (r.raised) this.events.push({ type: 'chain', tier: r.tier, share: r.share });
     return r.chain;
   }
@@ -282,7 +293,7 @@ export class Session {
   /** Schwingendes Glas: Was zu laut wird, zerspringt und stoesst seine Nachbarn an */
   private sing(out: PhysicsOutput) {
     const burst = this.resonance.step(STEP, R.carry + R.carryPerLevel * this.sim.economy.levels.resonanz);
-    for (const id of burst) { const rest = this.sim.crush(id); this.rubble(id, rest, out, 0, this.fall(rest)); }
+    for (const id of burst) { const rest = this.sim.crush(id); this.rubble(id, rest, out, 0, this.fall(rest, false)); }
     if (!burst.length) return;
     this.bank(out);
     this.heaps.recheck();
@@ -370,13 +381,13 @@ export class Session {
   // Eigenschaften der Meisterschaften und Synergien
 
   /** Schaden an einem Teil samt Schutt und Bruch */
-  private wound(id: number, damage: number, at: Vec3, out: PhysicsOutput, burst: number, push: Vec3 = [0, 0, 0]) {
+  private wound(id: number, damage: number, at: Vec3, out: PhysicsOutput, burst: number, push: Vec3 = [0, 0, 0], own = true) {
     const { sim } = this, p = sim.graph.parts[id], r = sim.hurt(id, damage);
     if (!r) return null;
     const off = sub(at, p.pos), n = Math.hypot(...off) || 1;
     this.heaps.add(add(at, scale(off, 0.25 / n)), r.substance, -1);
     if (r.cracked) this.events.push({ type: 'cracked', part: id, pos: at, material: p.material });
-    if (r.broke) this.rubble(id, r.rest, out, burst, this.fall(r.rest), push);
+    if (r.broke) this.rubble(id, r.rest, out, burst, this.fall(r.rest, own), push);
     return r;
   }
 
@@ -489,7 +500,7 @@ export class Session {
     this.events.push({ type: 'crew', pos: at, material: p.material });
     if (r.cracked) this.events.push({ type: 'cracked', part: id, pos: at, material: p.material });
     if (r.broke) {
-      this.rubble(id, r.rest, out, 0.4, this.fall(r.rest));
+      this.rubble(id, r.rest, out, 0.4, this.fall(r.rest, false));
       this.shocks.pop();
       this.heaps.recheck();
     }
@@ -499,7 +510,7 @@ export class Session {
   private chisel(id: number, seconds: number, from: Vec3, out: PhysicsOutput) {
     const { graph, economy } = this.sim, p = graph.parts[id], left = graph.isBare(id) || !p.row ? Infinity : p.hp - p.maxHp * balance.digger.chip;
     const at = nearestOnPart(p, [from[0], Math.min(p.pos[1], balance.digger.aim), from[2]]);
-    if (this.wound(id, Math.min(left, economy.diggerDamage() * seconds), at, out, 0.6)?.broke) this.heaps.recheck();
+    if (this.wound(id, Math.min(left, economy.diggerDamage() * seconds), at, out, 0.6, [0, 0, 0], false)?.broke) this.heaps.recheck();
     this.events.push({ type: 'chisel', part: id, pos: at });
   }
 
@@ -511,8 +522,12 @@ export class Session {
     const cp = Math.cos(input.pitch);
     const dir: Vec3 = [-Math.sin(input.yaw) * cp, Math.sin(input.pitch), -Math.cos(input.yaw) * cp];
     const aim = this.physics.aim(this.player.eye(), dir, balance.player.reach);
-    let part = aim?.part ?? -1;
-    if (aim && spec.seekRadius > 0) {
+    // Die Suppenkelle schaufelt, Sprengzeug und Sauger haben ihren eigenen Weg. Alles andere zerschlaegt Brocken.
+    const eye = this.player.eye(), pile = spec.blast || spec.range || spec.scoop ? null : this.heaps.aim(eye, dir, balance.player.reach);
+    const rubble = pile && (!aim || pile.way < distance(aim.pos, eye) - balance.smash.ahead) ? pile : null;
+    this.rubbleAhead = !!rubble;
+    let part = rubble ? -1 : aim?.part ?? -1;
+    if (aim && !rubble && spec.seekRadius > 0) {
       const near = graph.parts.filter((p) => graph.isStanding(p.id) && distance(nearestOnPart(p, aim.pos), aim.pos) < spec.seekRadius);
       part = sim.pick(aim.part, near.map((p) => p.id));
     }
@@ -552,6 +567,13 @@ export class Session {
     if (spec.push) this.physics.shove(aim?.pos ?? add(this.player.eye(), scale(dir, 1.8)), dir, spec.pushRadius!, spec.push);
     if (spec.scoop) this.heaps.scoop(aim?.pos ?? add(this.player.eye(), scale(dir, 1.8)), economy.hitDamage() * spec.scoop * (economy.trait('meister_suppenkelle', 1) ? T.suppenkelle.scoop : 1), this.events,
       economy.trait('meister_suppenkelle', 2) ? (amount, gain, at) => this.book('kelle', amount, gain, at) : undefined);
+    if (rubble) {
+      const s = this.heaps.smash(rubble.heap, economy.smash(power));
+      if (!s) return;
+      this.book('brocken', s.amount, s.gain, rubble.pos);
+      this.events.push({ type: 'smash', pos: rubble.pos, amount: s.amount, gain: s.gain, left: rubble.heap.amount, power, tool });
+      return;
+    }
     if (!aim) return;
     const weak = graph.isWeak(part);
     const bearing = graph.parts[part].row !== null, spoon = tool === 'teeloeffel', M = tool === 'hammer' ? 'meister_hammer' : null;
@@ -613,6 +635,7 @@ export class Session {
     if (sold) this.book('spieler', sold.amount, sold.gain, this.player.pos);
     for (const [by, s] of this.sales) {
       s.wait -= STEP;
+      // Reines Nachzahlen ohne Substanz wartet auf den naechsten Aufschlag
       if (s.amount > 0 && (s.wait <= 0 || (by === 'spieler' && !sold))) {
         this.events.push({ type: 'sell', amount: s.amount, gain: s.gain, by, pos: s.pos });
         Object.assign(s, { amount: 0, gain: 0, wait: 0.09 });

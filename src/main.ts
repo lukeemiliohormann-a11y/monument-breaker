@@ -194,8 +194,10 @@ async function main(splash: Splash, settings: Settings) {
     hud.update(dt, {
       money: sim.money, income: sim.incomePerSecond(), machines: economy.machineIncome(), standing: sim.standingShare(), backpack: cab ? cab.load : sim.ledger.backpack, capacity: cab ? economy.loaderLoad() : sim.capacity(),
       ride: !session.loader ? 'none' : cab ? 'driving' : session.canBoard() ? 'near' : 'away', loadLevel: economy.levels.radlader,
-      aim: !target ? 'none' : target.weak ? 'weak' : 'part', active: controls.active, film: view.filming, building: sim.building, gateOpen: session.finished && !!session.site.exit && !epilogue.playing,
-      tools: economy.tools, tool: economy.tool, limit: forecast.power < forecast.transport ? 'hand' : 'transport', charge: session.charge,
+      aim: target?.weak ? 'weak' : target || session.rubbleAhead ? 'part' : 'none', smashHint: session.rubbleAhead && !view.shown.smashes,
+      combo: { count: sim.combo.count, factor: sim.combo.factor(sim.time), left: sim.combo.left(sim.time), gain: sim.combo.gain, record: economy.records[sim.building] ?? 0 },
+      active: controls.active, film: view.filming, building: sim.building, gateOpen: session.finished && !!session.site.exit && !epilogue.playing,
+      tools: economy.tools, tool: economy.tool, limit: forecast.power < forecast.cleared ? 'hand' : 'transport', charge: session.charge,
       ammo: economy.tools.filter((id) => economy.blast(id)).map((tool) => ({ tool, ...session.ammo(tool) })), armed: session.charges.filter((c) => c.fuse === null).length,
       shop, nudge: shop && !economy.levels.fester_griff && !economy.levels.groesserer_rucksack, packLevel: economy.levels.groesserer_rucksack,
     });

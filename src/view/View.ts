@@ -75,7 +75,11 @@ export class View {
   /** Splitter der Quadriga: Gruenspan, umgerechnet auf die Grundfarbe des Steins */
   private copper = new THREE.Color();
   /** Wann der erste Treffer sichtbar wurde, fuer die Abnahme */
-  readonly shown = { hits: 0, first: 0 };
+  readonly shown = { hits: 0, first: 0, smashes: 0 };
+  /** Geld aus zerschlagenem Schutt, gesammelt bis zur naechsten Zahl: Der Presslufthammer trifft sechzehnmal je Sekunde */
+  private till = { sum: 0, at: 0 };
+  /** Kette, deren Klang noch auf den Aufschlag wartet */
+  private streak = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -198,6 +202,21 @@ export class View {
           if (!this.shown.hits++) this.shown.first = performance.now();
           break;
         }
+        case 'smash': {
+          const f = FEEL[e.tool as HandTool], heavy = Math.min(1.6, 0.8 + e.power * 0.2), wood = this.session.sim.building === 'kassenhaus' && Math.random() < 0.4;
+          this.hand.strike();
+          this.shown.smashes++;
+          audio.hit(wood ? 'holz' : 'stein', e.pos, false, f, 0, e.power);
+          particles.chips(e.pos, [0, 1, 0], Math.round(f.chips * heavy * 1.5), f.speed * heavy * 1.15, f.size * 1.35, wood ? TONE.moebel : 0.7, 0, undefined, wood);
+          particles.puff(e.pos, Math.round(f.puffs * heavy) + 1, 0.12 + f.dust * 0.2, f.dust * 1.2, 0.9 + f.dust * 0.4, 0.55, [0, 0.6, 0]);
+          rig.punch(f.kick * heavy);
+          rig.shake(f.shake * heavy);
+          this.till.sum += e.gain;
+          if (this.time - this.till.at > 0.16) { this.labels.cash(e.pos, this.till.sum, f.label * 1.15); this.till = { sum: 0, at: this.time }; }
+          if (e.left <= 1e-6) { audio.burst(e.pos, wood ? 'holz' : 'stein'); particles.chips(e.pos, [0, 1, 0], 16, 3.6, 0.07, 0.7); particles.puff(e.pos, 6, 0.5, 0.8, 1.6, 0.55); }
+          break;
+        }
+        case 'combo': this.streak = e.count; break;
         case 'cracked':
           audio.crackOpen(e.pos);
           particles.chips(e.pos, [0, 0.4, 0], 14, 2, 0.05, 0.7);
@@ -339,6 +358,14 @@ export class View {
         case 'enter': audio.door(); this.hop = this.seen ?? [0, 0, 0]; this.seen = null; break;
         case 'grab': audio.scrape(e.pos); particles.puff(e.pos, 2, 0.3, 0.35, 1, 0.3); break;
         case 'sell':
+          if (e.by === 'brocken') { audio.earn(e.pos); break; }
+          if (e.by === 'einsturz') {
+            // Das Geld kommt erst mit dem Aufschlag, die Stille davor bleibt still
+            this.labels.cash([e.pos[0], Math.max(1.6, e.pos[1] + 0.8), e.pos[2]], e.gain, 0.42);
+            audio.payout(this.streak);
+            this.streak = 0;
+            break;
+          }
           if (e.by !== 'spieler') { if (e.by === 'roboter' || e.by === 'radlader') { audio.scrape(e.pos); particles.puff([e.pos[0], 1.1, e.pos[2]], 3, 0.25, 0.4, 1.1, 0.4); } audio.earn(e.pos); break; }
           audio.sell(1 - this.session.sim.ledger.backpack / this.session.sim.capacity()); break;
         case 'full': audio.denied(); break;

@@ -70,7 +70,18 @@ canvas { display: block; width: 100vw; height: 100vh; }
 
 .driving > .dot, .driving .slots { display: none; }
 
-.film > *:not(.stats) { opacity: 0 !important; }
+.combo { position: absolute; right: 1.4em; top: 1.3em; min-width: 11em; padding: .5em .9em .6em; display: grid; gap: .3em; background: var(--ink); color: #fff; opacity: 0; }
+.combo.on { opacity: 1; }
+.combo b { font-size: 3.1em; line-height: .9; letter-spacing: -.015em; justify-self: start; transform-origin: left center; }
+.combo p { margin: 0; display: flex; justify-content: space-between; gap: 1em; white-space: nowrap; }
+.combo em { font-style: normal; font-weight: 700; }
+.combo i { display: block; height: .35em; background: rgb(255 255 255 / .22); }
+.combo u { display: block; height: 100%; background: #fff; transform-origin: left; }
+.combo .best { font-size: .85em; opacity: .75; }
+.combo.fresh .best { font-weight: 700; opacity: 1; }
+.combo.over b { opacity: .6; }
+.film .combo { top: calc(9vh + 1em); }
+.film > *:not(.stats, .combo) { opacity: 0 !important; }
 .hud::before, .hud::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #111213; transition: transform .35s ease-out; }
 .hud::before { top: 0; transform: translateY(-100%); }
 .hud::after { bottom: 0; transform: translateY(100%); }

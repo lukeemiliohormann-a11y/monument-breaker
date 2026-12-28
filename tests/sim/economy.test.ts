@@ -61,12 +61,15 @@ describe('Formeln', () => {
     const e = full(), shop = 1.03 ** 5;
     const hand = 12 * 1.6 * 1.08 ** 2 * 1.08 ** 2 * 1.1;
     const power = ((hand + 8) * shop * (1.3 + 0.2 + 0.12)) / 1.5;
-    const transport = 4 * 2.2 * 1.08 ** 2 * 1.15 * 1.35 * shop;
+    const transport = 3.2 * 2.2 * 1.08 ** 2 * 1.15 * 1.35 * shop;
+    // Was beim Aufschlag sofort zu Geld wird, muss niemand wegtragen
+    const cleared = transport / (1 - balance.collapse.cash * balance.buildings.brandenburger_tor.fallen);
     const f = e.forecast();
     expect(f.power).toBeCloseTo(power);
     expect(f.transport).toBeCloseTo(transport);
-    expect(f.income).toBeCloseTo(Math.min(power, transport) * 3);
-    expect(f.removal).toBeCloseTo(Math.min(power, Math.max(transport, power / 2)));
+    expect(f.cleared).toBeCloseTo(cleared);
+    expect(f.income).toBeCloseTo(Math.min(power, cleared) * 3);
+    expect(f.removal).toBeCloseTo(Math.min(power, Math.max(cleared, power / 2)));
     expect(e.capacity()).toBeCloseTo(transport * balance.economy.backpackSeconds);
   });
   it('echte Schlaege treffen im Mittel die Handformel, ohne Einsturzfaktor', () => {
@@ -152,10 +155,11 @@ describe('Balance-Prognose', () => {
   it.each([1, 0.75, 0.5])('bei %d Schlagleistung liegen beide Bauwerke in der Zielzeit', (skill) => {
     const run = forecastRun(skill);
     console.log(`Schlagleistung ${skill}: Kassenhaus ${run.minutes[0].toFixed(1)} min, Tor ${run.minutes[1].toFixed(1)} min, laengste Wartezeit ${run.longestWait.toFixed(0)} s, ${run.bought.length} Kaeufe`);
-    expect(run.minutes[0]).toBeGreaterThanOrEqual(5);
-    expect(run.minutes[0]).toBeLessThanOrEqual(9);
-    expect(run.minutes[1]).toBeGreaterThanOrEqual(35);
-    expect(run.minutes[1]).toBeLessThanOrEqual(45);
+    // Gesenkt am 28.12.2026: Einsturz und Zerschlagen zahlen sofort, geraeumt wird viel weniger
+    expect(run.minutes[0]).toBeGreaterThanOrEqual(3);
+    expect(run.minutes[0]).toBeLessThanOrEqual(7);
+    expect(run.minutes[1]).toBeGreaterThanOrEqual(15);
+    expect(run.minutes[1]).toBeLessThanOrEqual(30);
     expect(run.bought as ItemId[]).toContain('hammer');
     for (const id of ['vorschlaghammer', 'dynamit', 'panzerfaust', 'schuttsauger', 'raeumroboter'] as const) expect(run.bought as ItemId[], id).toContain(id);
     // Schon am Kassenhaus gibt es etwas zum Sprengen und zwei Geraete zum Raeumen

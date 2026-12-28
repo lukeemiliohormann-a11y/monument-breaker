@@ -3,6 +3,7 @@ import balance from '../data/balance.json';
 import type { Material } from '../sim/part';
 import type { StructuralPart } from '../sim/statics/StructuralGraph';
 import type { Piece as DebrisPiece } from '../world/PhysicsWorld';
+import { bulkOf } from '../world/mound';
 import type { Session } from '../world/Session';
 import { Arches } from './Arches';
 import { BlockMesh, columnGeometry, createBlockMaterial } from './blockMaterial';
@@ -17,14 +18,10 @@ import { Carpet } from './Carpet';
 import { BUILT_SURFACES, createCaster, createSandstone, rock, type Surface } from './sandstone';
 import { shapeGeometry, SHAPES, type Fabric, type ShapeId } from './shapes';
 
-/** Raumbedarf von liegendem Schutt je Substanz */
-const BULK = 0.0105;
-/** Bis zu diesem Verhaeltnis von Mauerwerk zu Substanz gilt `BULK` unveraendert */
-const DENSE = 0.005;
 /** Groesser wird kein Brocken, auch nicht im groessten Haufen */
 const HUGE = 3.5;
 /** Mit Aufnahmen ist kein Brocken groesser, und kein Haufen reicht dem Spieler ueber die Brust. Grosse Haufen werden breiter statt hoeher. */
-const STONE = 0.8, CHEST = 0.95;
+const STONE = 0.8, CHEST = balance.mound.chest;
 /** Laenge eines einzelnen Ziegels im Schutt */
 const BRICK = 0.3;
 
@@ -97,7 +94,8 @@ export class Blocks {
   private glazed = new Map<number, ReturnType<typeof glazing>>();
   /** Feiner Schutt rund um jeden Haufen, nur mit Aufnahmen */
   /** Kubikmeter Schutt je Substanz. Spaetere Bauwerke stecken mehr Substanz in denselben Stein, ihr Schutt soll trotzdem so gross sein wie sie. */
-  private bulk = BULK;
+  /** Raum, den eine Einheit Substanz als Schutt einnimmt */
+  private bulk: number;
   private carpet: Carpet | null = null;
   /** Lose Ziegel, nur im Park mit Aufnahmen */
   private bricks: BlockMesh | null = null;
@@ -140,8 +138,7 @@ export class Blocks {
   constructor(private session: Session, private look: Look) {
     const { parts } = session.sim.graph;
     const plain = this.keep(look.finished ? createSandstone(look) : createBlockMaterial()), drums = parts.filter((p) => p.round).length * 3;
-    const { def, graph } = session.sim, solid = graph.parts.reduce((a, { halfExtents: [x, y, z], fill }) => a + 8 * x * y * z * (fill ?? 1), 0);
-    this.bulk = BULK * Math.min(1, solid / def.substance / DENSE);
+    this.bulk = bulkOf(parts, session.sim.def.substance);
     const panes = parts.filter((p) => p.material === 'glas' && !p.round);
     // Im fertigen Aussehen stecken Sprossen und Masswerk in der Verkleidung
     for (const p of panes) this.glazed.set(p.id, look.finished ? { panes: crystal(p), bars: [] } : glazing(p));

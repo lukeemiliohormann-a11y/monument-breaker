@@ -39,11 +39,11 @@ describe('Knoten ab dem Kristallpalast', () => {
     expect(at({ materialkunde: 2 }).hitDamage()).toBeCloseTo(at({}).hitDamage() * N.materialkunde.effect ** 2);
     expect(at({ materialkunde: 2 }).forecast().transport).toBeGreaterThan(at({}).forecast().transport);
   });
-  it.each([1, 0.75, 0.5])('bei %d Schlagleistung dauert der Kristallpalast 45 bis 80 Minuten, jeder neue Knoten lohnt sich', (skill) => {
+  it.each([1, 0.75, 0.5])('bei %d Schlagleistung dauert der Kristallpalast 25 bis 50 Minuten, jeder neue Knoten lohnt sich', (skill) => {
     const run = forecastRun(skill);
     console.log(`Kristallpalast ${skill}: ${run.minutes[3].toFixed(1)} min, laengste Wartezeit ${run.longestWait} s, ${run.bought.length} Kaeufe`);
-    expect(run.minutes[3]).toBeGreaterThanOrEqual(45);
-    expect(run.minutes[3]).toBeLessThanOrEqual(80);
+    expect(run.minutes[3]).toBeGreaterThanOrEqual(25);
+    expect(run.minutes[3]).toBeLessThanOrEqual(50);
     expect(run.longestWait).toBeLessThan(600);
     for (const id of fresh.filter((i) => i !== 'abbruchroboter' || skill < 1)) expect(run.bought, id).toContain(id);
   }, 60_000);

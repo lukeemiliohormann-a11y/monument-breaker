@@ -49,10 +49,12 @@ export class Economy {
   building = 0;
   /** Loeffelsteine: einer je abgetragenem Bauwerk */
   stones = 0;
+  /** Laengste Kette je Bauwerk */
+  records: Partial<Record<BuildingId, number>> = {};
 
   clone() {
     const e = new Economy();
-    return Object.assign(e, { money: this.money, levels: { ...this.levels }, tools: [...this.tools], tool: this.tool, building: this.building, stones: this.stones });
+    return Object.assign(e, { money: this.money, levels: { ...this.levels }, tools: [...this.tools], tool: this.tool, building: this.building, stones: this.stones, records: { ...this.records } });
   }
 
   /** Weiter zum naechsten Bauwerk; Geld, Knoten und Werkzeuge bleiben */
@@ -98,13 +100,22 @@ export class Economy {
   workshop() { return N.werkstatt_niveau.effect ** this.levels.werkstatt_niveau * N.materialkunde.effect ** this.levels.materialkunde; }
 
   hitInterval(tool: ToolId = this.tool) { return balance.tools[tool].interval / this.tempo(); }
-  hitDamage(tool: ToolId = this.tool) { return balance.tools[tool].damage * balance.tools[tool].interval * this.boost(tool) * this.grip() * this.workshop(); }
+  hitDamage(tool: ToolId = this.tool) { return balance.tools[tool].damage * balance.tools[tool].interval * this.boost(tool) * this.grip() * this.force(); }
+  /** Werkstatt, gemessen an der Zaehigkeit des Bauwerks. Die Prognose laesst sie weg: Wo ein Teil das naechste mitreisst, heben sich beide auf. */
+  private force() { return this.workshop() / this.tough(); }
+  private tough() { const b = this.site(); return 'tough' in b ? b.tough : 1; }
   /** Haeufigkeit kommt vom Blick, Staerke vom Volltreffer; im Mittel ergeben beide genau die Knotenwirkung */
   crit() {
     const { critBase, critPerLevel } = balance.economy;
     const chance = critBase + critPerLevel * this.levels.blick_fuer_risse;
     return this.critMean() > 1 ? { chance, factor: 1 + (this.critMean() - 1) / chance } : { chance: 0, factor: 1 };
   }
+  /** Schutt je Sekunde, wenn der Spieler nur Brocken zerschlaegt. Schlagkraft und Tragkraft zaehlen gleich viel,
+   *  sonst machte der staerkste Hammer jeden Kahn und jeden Kipper ueberfluessig. */
+  private crushing(force: number) { return balance.smash.yield * Math.sqrt((force / this.site().hardness) * this.transport()); }
+  smashRate(tool: ToolId = this.tool) { return this.crushing((this.hitDamage(tool) * this.tough()) / this.hitInterval(tool)); }
+  /** Wie viel ein Schlag zerspringen laesst. `power` ist beim aufgeladenen Hammer groesser als 1. */
+  smash(power = 1, tool: ToolId = this.tool) { return this.smashRate(tool) * this.hitInterval(tool) * power; }
   bearingBonus() { return (1 + N.statikblick.effect * this.levels.statikblick + N.fallrichtung.effect * this.levels.fallrichtung) * this.boost('lager'); }
   chainDamage() { return N.kettenreaktion.effect * this.levels.kettenreaktion; }
 
@@ -150,11 +161,11 @@ export class Economy {
   loaderLoad() { return this.levels.radlader ? balance.loader.load * N.radlader.effect ** (this.levels.radlader - 1) * this.boost('radlader') * this.gear() : 0; }
 
   /** Schaden, wenn der Radlader mit vollem Tempo gegen ein Bauteil faehrt */
-  ramDamage() { return this.levels.radlader ? balance.loader.ram * N.radlader.effect ** (this.levels.radlader - 1) * this.boost('radlader') * this.workshop() * (this.trait('radlader', 1) ? balance.traits.radlader.ram : 1) : 0; }
+  ramDamage() { return this.levels.radlader ? balance.loader.ram * N.radlader.effect ** (this.levels.radlader - 1) * this.boost('radlader') * this.force() * (this.trait('radlader', 1) ? balance.traits.radlader.ram : 1) : 0; }
 
   crew() { return this.levels.erster_lehrling; }
   /** Mit Abbruchrobotern schlaegt jeder Helfer haerter zu */
-  crewDamage() { return (N.erster_lehrling.effect + N.abbruchroboter.effect * this.levels.abbruchroboter) * this.boost('lehrling') * this.workshop(); }
+  crewDamage() { return (N.erster_lehrling.effect + N.abbruchroboter.effect * this.levels.abbruchroboter) * this.boost('lehrling') * this.force(); }
 
   transport() {
     return balance.economy.transportBase * (1 + N.groesserer_rucksack.effect * this.levels.groesserer_rucksack)
@@ -187,8 +198,12 @@ export class Economy {
     const power = (((hand + crew) * this.workshop() + digging) * (balance.economy.collapseBase + collapse)) / b.hardness;
     // Der Schlauch braucht beide Haende. Laufen oder fahren: Wer am Steuer sitzt, traegt nichts
     const driven = (this.loaderLoad() / balance.loader.cycle) * balance.loader.share;
-    const transport = Math.max(this.transport() + this.suction() * balance.hose.share, driven) + this.machines();
-    return { power, transport, income: Math.min(power, transport) * b.value * this.proceeds(), removal: Math.min(power, Math.max(transport, power / 2)) };
+    // Oder er zerschlaegt den Schutt gleich an Ort und Stelle
+    const smashed = this.crushing(best * this.grip() * this.tempo() * this.workshop() * skill) * balance.smash.share;
+    // Was beim Aufschlag sofort zu Geld wird, muss niemand mehr raeumen
+    const transport = Math.max(this.transport() + this.suction() * balance.hose.share, driven, smashed) + this.machines();
+    const cleared = transport / (1 - balance.collapse.cash * b.fallen);
+    return { power, transport, cleared, income: Math.min(power, cleared) * b.value * this.proceeds(), removal: Math.min(power, Math.max(cleared, power / 2)) };
   }
   /** Sekunden, bis das Geld reicht */
   wait(id: ItemId) { return Math.max(0, this.price(id) - this.money) / this.forecast().income; }

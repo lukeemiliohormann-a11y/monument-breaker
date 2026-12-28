@@ -1,3 +1,4 @@
+import balance from '../../src/data/balance.json';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initPhysics } from '../../src/world/PhysicsWorld';
 import { watchCollapse } from './collapse';
@@ -61,7 +62,8 @@ describe.each([[1, ['v1', 'v2', 'v3']], [2, ['h0', 'h2', 'h5']], [3, ['v3', 'v4'
     for (const { from, to, low } of seen.values()) { expect(to - from).toBeGreaterThan(3); expect(low, 'liegt im Schutt statt oben').toBeLessThan(8); }
     expect(clangs).toBeGreaterThanOrEqual(4);
     const share = figures.reduce((a, id) => a + s.sim.graph.parts[id].maxHp, 0) / s.sim.def.hardness;
-    expect(copper / share, 'der Schutt ist aus Kupfer').toBeGreaterThan(0.95);
+    // Was beim Aufschlag sofort zu Geld wird, bleibt nicht als Schutt liegen
+    expect(copper / (share * (1 - balance.collapse.cash)), 'der Schutt ist aus Kupfer').toBeGreaterThan(0.95);
     expect(copper / share).toBeLessThan(1.01);
     expect(most).toBeLessThanOrEqual(200);
     expect(s.physics.dynamicCount()).toBe(0);

@@ -4,6 +4,8 @@ import type { Material, Vec3 } from '../sim/part';
 export type WorldEvent =
   | { type: 'swing' }
   | { type: 'hit'; part: number; pos: Vec3; normal: Vec3; material: Material; damage: number; substance: number; weak: boolean; crit: boolean; power: number; tool: ToolId }
+  /** Der Spieler zerschlaegt Schutt. `left` ist, was vom Haufen noch da ist. */
+  | { type: 'smash'; pos: Vec3; amount: number; gain: number; left: number; power: number; tool: ToolId }
   | { type: 'neighbour'; part: number; pos: Vec3; material: Material; substance: number }
   | { type: 'crew'; pos: Vec3; material: Material }
   | { type: 'buy'; id: ItemId }
@@ -14,6 +16,8 @@ export type WorldEvent =
   | { type: 'shatter'; part: number; pos: Vec3; half: Vec3 }
   | { type: 'crush'; part: number; name: string; pos: Vec3; half: Vec3; material: Material }
   | { type: 'release'; body: number; pos: Vec3; mass: number; parts: number; roof: boolean; share: number; half: Vec3 }
+  /** Ein Einsturz in Folge. `record`: so lang war an diesem Bauwerk noch keine Kette. */
+  | { type: 'combo'; count: number; factor: number; record: boolean }
   | { type: 'chain'; tier: number; share: number }
   /** first: erster Bodenkontakt eines noch ganzen Verbands */
   | { type: 'impact'; pos: Vec3; half: Vec3; mass: number; speed: number; roof: boolean; first: boolean; substance: number }
@@ -24,7 +28,7 @@ export type WorldEvent =
   | { type: 'pickup'; amount: number }
   | { type: 'full' }
   /** `by` sagt, wer verkauft hat; nur der Spieler steht selbst an der Rutsche */
-  | { type: 'sell'; amount: number; gain: number; by: 'spieler' | 'roboter' | 'schlauch' | 'band' | 'radlader' | 'kelle' | 'kahn' | 'kipper'; pos: Vec3 }
+  | { type: 'sell'; amount: number; gain: number; by: 'spieler' | 'roboter' | 'schlauch' | 'band' | 'radlader' | 'kelle' | 'kahn' | 'kipper' | 'einsturz' | 'brocken'; pos: Vec3 }
   /** Dynamit klebt, zuendet, die Panzerfaust feuert, etwas geht hoch */
   | { type: 'plant'; pos: Vec3 }
   | { type: 'ignite'; pos: Vec3; count: number }

@@ -4,6 +4,7 @@ import type { Simulation } from '../sim/Simulation';
 import { beltSpot, type Belt } from './belts';
 import type { WorldEvent } from './events';
 import { add, distance, length, scale, sub } from './math';
+import { bulkOf, hitMound, moundOf } from './mound';
 import type { PhysicsWorld } from './PhysicsWorld';
 
 const P = balance.physics;
@@ -32,8 +33,10 @@ export class Heaps {
   private hose = { due: 0, wait: 0 };
   private belt = { due: 0, wait: 0 };
 
+  private readonly bulk: number;
+
   /** `half`: Schutt, der ueber den Zaun faellt, rutscht zurueck. Sonst waere das Bauwerk nie fertig. */
-  constructor(private sim: Simulation, private physics: PhysicsWorld, private half: readonly [number, number]) {}
+  constructor(private sim: Simulation, private physics: PhysicsWorld, private half: readonly [number, number]) { this.bulk = bulkOf(sim.graph.parts, sim.def.substance); }
 
   private blend(h: { copper: number; amount: number }, amount: number, copper: number) { h.copper = (h.copper * h.amount + copper * amount) / (h.amount + amount); h.amount += amount; }
 
@@ -67,6 +70,23 @@ export class Heaps {
     least.amount = 0;
     this.list.splice(this.list.indexOf(least), 1);
     return true;
+  }
+
+  /** Der Haufen, auf den der Blick zuerst trifft */
+  aim(eye: Vec3, dir: Vec3, reach: number) {
+    let best: { heap: Heap; pos: Vec3; way: number } | null = null;
+    for (const heap of this.list) {
+      if (!heap.resting || heap.amount <= 1e-6 || distance(heap.pos, eye) > reach + 12) continue;
+      const way = hitMound(eye, dir, heap.pos, moundOf(heap.amount, this.bulk));
+      if (way < Math.min(reach, best?.way ?? Infinity)) best = { heap, way, pos: add(eye, scale(dir, way)) };
+    }
+    return best;
+  }
+  /** Zerschlaegt einen Teil des Haufens. Was zerspringt, ist sofort verkauft. */
+  smash(heap: Heap, amount: number) {
+    const s = this.sim.shatter(Math.min(heap.amount, amount), heap.chain);
+    if (s) heap.amount -= s.amount;
+    return s;
   }
 
   /** Die Suppenkelle schaufelt aus den Haufen am Aufschlagpunkt direkt in den Rucksack */

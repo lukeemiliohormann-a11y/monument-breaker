@@ -48,7 +48,7 @@ describe('Speichern', () => {
     expect(save).not.toBeNull();
     expect(save!.economy.levels).toMatchObject({ fester_griff: 3, raeumroboter: 0, sprengkraft: 0 });
     const t = new Session(save!.building, save!.seed, undefined, save!);
-    expect(t.sim.economy.forecast().transport).toBeCloseTo(4);
+    expect(t.sim.economy.forecast().transport).toBeCloseTo(3.2);
     expect(readSave(JSON.stringify({ ...old, economy: { ...old.economy, levels: { fester_griff: -1 } } }))).toBeNull();
     for (const levels of [{ foerderband: 6 }, { raeumroboter: 1e9 }, { werkstatt_niveau: 1e9 }]) expect(readSave(JSON.stringify({ ...old, economy: { ...old.economy, levels } })), JSON.stringify(levels)).toBeNull();
     expect(readSave(JSON.stringify({ ...old, economy: { ...old.economy, tools: Array(50).fill('teeloeffel') } }))).toBeNull();

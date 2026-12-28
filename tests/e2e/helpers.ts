@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test';
 
 export interface State {
   time: number; money: number; total: number; pos: number[]; bodies: number; filming: boolean; active: boolean; calls: number; triangles: number;
-  fps: number; stepMs: number; stepMax: number; heaps: number; trucks: number; diggers: number; gate: number[]; yaw: number; ledger: Record<string, number>; pitch: number; shown: { hits: number; first: number };
+  fps: number; stepMs: number; stepMax: number; heaps: number; trucks: number; diggers: number; gate: number[]; yaw: number; ledger: Record<string, number>; pitch: number; shown: { smashes: number; hits: number; first: number };
+  combo: { count: number; left: number; gain: number }; records: Record<string, number>; rubbleAhead: boolean;
   building: string; stones: number; finished: boolean; shots: number; playing: boolean; options: Record<string, boolean>;
   levels: Record<string, number>; tools: string[]; tool: string; standing: number; charges: number; rockets: number; belts: number; driving: boolean; loader: { pos: number[]; yaw: number; speed: number; load: number; lift: number } | null; robots: { task: string; load: number; pos: number[] }[];
 }

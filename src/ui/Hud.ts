@@ -18,6 +18,10 @@ export interface HudState {
   shop: boolean; nudge: boolean; packLevel: number;
   /** Radlader: gekauft, nah genug zum Einsteigen oder besetzt. Am Steuer zeigt der Rucksack die Schaufel. */
   ride: 'none' | 'away' | 'near' | 'driving'; loadLevel: number;
+  /** Der Blick liegt auf Schutt, den der Spieler noch nie zerschlagen hat */
+  smashHint: boolean;
+  /** Laufende Kette. `left` ist der Rest der Frist, 0 wenn sie gerissen ist. */
+  combo: { count: number; factor: number; left: number; gain: number; record: number };
 }
 
 const BUCKET = 'M4 16h30l10 28c0 3-2 5-5 5H12c-5 0-8-3-8-8z';
@@ -32,12 +36,15 @@ export class Hud {
   private onAir = 0;
   /** So lange steht noch da, wie man faehrt */
   private lesson = 6;
+  /** So lange bleibt das Ergebnis einer gerissenen Kette noch stehen */
+  private echo = 0;
 
   constructor(parent: HTMLElement) {
     this.root.className = 'hud';
     this.root.innerHTML = `
       <div class="purse"><b data-id="money">0</b><span data-id="income"></span><span data-id="machines" hidden></span><span data-id="limit"></span></div>
       <div class="site"><span data-id="name"></span><i><u data-id="bar"></u></i><b data-id="left"></b></div>
+      <div class="combo" data-id="combo"><b data-id="factor"></b><p><span data-id="count"></span><em data-id="gain"></em></p><i><u data-id="fuse"></u></i><span class="best" data-id="best"></span></div>
       <div class="dot" data-id="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 23 21H1z"/><path class="crack" d="m12.6 8-2 4.4 3 2.2-2 4.4"/></svg></div>
       <div class="weak" data-id="weak">${t('weak')}</div>
       <div class="ring" data-id="ring"></div>
@@ -50,6 +57,7 @@ export class Hud {
           <path class="body" data-id="packBody" d="${PACK}"/><rect data-id="fill" clip-path="url(#packshape)" x="0" y="4" width="48" height="52"/><path class="line" data-id="packLine" d="${PACK}M12 34h24v12H12z"/></svg>
       </div>
       <div class="hint" data-id="hint">${t('full')}</div>
+      <div class="hint" data-id="smash">${t('smashHint')}</div>
       <div class="hint" data-id="wheel">${t('drive')}</div>
       <div class="hint" data-id="ignite">${t('ignite')}</div>
       <div class="start" data-id="start"><b>${t('start')}</b><span>${t('controls')}</span></div>
@@ -83,11 +91,15 @@ export class Hud {
       this.el.tools.querySelectorAll<HTMLElement>(`[data-ammo=${a.tool}] u`).forEach((u, i) => { u.style.setProperty('--f', String(Math.max(0, Math.min(1, a.ready - i)))); u.classList.toggle('ready', a.ready >= i + 1); });
     }
     this.el.shop.classList.toggle('on', s.shop);
-    this.el.nudge.classList.toggle('on', s.nudge && s.active && !s.gateOpen && !s.armed && s.ride !== 'driving');
+    // Ein Schlag auf den Schutt genuegt, dann ist der Hinweis fuer immer weg. Solange geht er den anderen vor.
+    const teach = s.smashHint && s.active && !s.gateOpen && !s.armed;
+    this.el.smash.classList.toggle('on', teach);
+    this.el.nudge.classList.toggle('on', !teach && s.nudge && s.active && !s.gateOpen && !s.armed && s.ride !== 'driving');
     this.el.ring.style.setProperty('--charge', String(s.charge));
     this.el.ring.classList.toggle('on', s.charge > 0.12);
     const driving = s.ride === 'driving';
     this.vehicle(s, driving, dt);
+    this.streak(s.combo, dt);
     this.el.pack.style.setProperty('--size', String(1 + (driving ? s.loadLevel : s.packLevel) * 0.045));
     this.el.bar.style.transform = `scaleX(${s.standing})`;
     const fill = Math.min(1, s.backpack / s.capacity);
@@ -96,7 +108,7 @@ export class Hud {
     const full = fill > 0.995;
     this.el.pack.classList.toggle('full', full);
     // Der Sauger leert den Rucksack selbst
-    this.el.hint.classList.toggle('on', full && s.active && !s.nudge && !s.gateOpen && !s.armed && (driving || s.tool !== 'schuttsauger'));
+    this.el.hint.classList.toggle('on', !teach && full && s.active && !s.nudge && !s.gateOpen && !s.armed && (driving || s.tool !== 'schuttsauger'));
     this.el.ignite.classList.toggle('on', s.armed > 0 && s.active && !s.gateOpen);
     this.el.dot.dataset.aim = s.aim;
     this.el.weak.classList.toggle('on', s.aim === 'weak');
@@ -106,6 +118,26 @@ export class Hud {
     this.el.start.classList.toggle('on', !s.active && !s.film);
     this.el.open.classList.toggle('on', s.gateOpen && s.active);
     this.text('name', t(s.building));
+  }
+
+  /** Ab dem zweiten Einsturz in Folge */
+  private streak({ count, factor, left, gain, record }: HudState['combo'], dt: number) {
+    const alive = left > 0 && count > 1;
+    this.echo = alive ? 2.5 : this.echo - dt;
+    this.el.combo.classList.toggle('on', this.echo > 0);
+    this.el.combo.classList.toggle('over', !alive);
+    if (count > 1 && this.echo > 0) this.text('gain', gain > 0 ? `+${format.price(Math.round(gain))}` : '');
+    this.el.fuse.style.transform = `scaleX(${left})`;
+    if (!alive) return;
+    const now = String(count);
+    if (this.last.count !== `${now} ${t('collapses')}`) {
+      // Jeder Einsturz laesst den Faktor kurz aufspringen
+      this.el.factor.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+      this.text('count', `${now} ${t('collapses')}`);
+    }
+    this.text('factor', `×${format.rate(factor)}`);
+    this.text('best', count >= record ? t('newRecord') : `${t('record')} ${record}`);
+    this.el.combo.classList.toggle('fresh', count >= record);
   }
 
   private vehicle(s: HudState, driving: boolean, dt: number) {
