@@ -99,7 +99,7 @@ export class Hud {
     this.el.ring.classList.toggle('on', s.charge > 0.12);
     const driving = s.ride === 'driving';
     this.vehicle(s, driving, dt);
-    this.streak(s.combo, dt);
+    this.streak(s.combo, s.active || s.film, dt);
     this.el.pack.style.setProperty('--size', String(1 + (driving ? s.loadLevel : s.packLevel) * 0.045));
     this.el.bar.style.transform = `scaleX(${s.standing})`;
     const fill = Math.min(1, s.backpack / s.capacity);
@@ -121,10 +121,11 @@ export class Hud {
   }
 
   /** Ab dem zweiten Einsturz in Folge */
-  private streak({ count, factor, left, gain, record }: HudState['combo'], dt: number) {
+  private streak({ count, factor, left, gain, record }: HudState['combo'], running: boolean, dt: number) {
     const alive = left > 0 && count > 1;
     this.echo = alive ? 2.5 : this.echo - dt;
-    this.el.combo.classList.toggle('on', this.echo > 0);
+    // In der Pause steht dort der Knopf fuer die Einstellungen
+    this.el.combo.classList.toggle('on', this.echo > 0 && running);
     this.el.combo.classList.toggle('over', !alive);
     if (count > 1 && this.echo > 0) this.text('gain', gain > 0 ? `+${format.price(Math.round(gain))}` : '');
     this.el.fuse.style.transform = `scaleX(${left})`;

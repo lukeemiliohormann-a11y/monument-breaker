@@ -14,5 +14,6 @@
 .settings output { text-align: right; }
 .settings button { border: 0; background: var(--ink); color: #fff; padding: .5em .8em .55em; cursor: pointer; }
 .settings .file { display: grid; grid-template-columns: 1fr 1fr; gap: .6em; margin-top: .7em; }
-.settings p { min-height: 1.2em; margin: .3em 0; }
+.settings .file .restart { grid-column: 1 / -1; background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
+.settings p { min-height: 2.3em; margin: .3em 0; }
 .settings :focus-visible, .gear:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }

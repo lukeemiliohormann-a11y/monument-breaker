@@ -26,7 +26,7 @@ async function main(splash: Splash, settings: Settings) {
   // ?probe=… springt an ein Bauwerk oder zeigt ein anderes Aussehen, ohne den Spielstand anzufassen
   const wanted = new URLSearchParams(location.search).get('probe');
   const probe = __TEST_HOOKS__ && wanted !== null ? (await import('./probe')).preview(wanted) : null;
-  let session = probe?.session ?? resume() ?? new Session('kassenhaus', crypto.getRandomValues(new Uint32Array(1))[0]);
+  let session = probe?.session ?? resume() ?? fresh();
   const view = new View(canvas);
   if (probe) view.preview = probe.looks;
   await view.prepare(session.sim.building);
@@ -96,6 +96,7 @@ async function main(splash: Splash, settings: Settings) {
   const newPanel = () => new SettingsPanel(document.body, settings, {
     change: apply,
     save: () => ({ name: `monument-breaker-${session.sim.building}.json`, text: JSON.stringify(session.snapshot()) }),
+    restart: () => enter(fresh()),
     load: (text) => {
       const game = readSave(text);
       if (!game) return false;
@@ -216,6 +217,8 @@ async function main(splash: Splash, settings: Settings) {
     attachTestHooks({ session: () => session, shots: () => shots.length, playing: () => epilogue.playing, view, controls, advance, timing: () => ({ fps, stepMs, stepMax }) });
   }
 }
+
+const fresh = () => new Session('kassenhaus', crypto.getRandomValues(new Uint32Array(1))[0]);
 
 /** Letzter Spielstand, sonst die Sicherungskopie */
 function resume() {

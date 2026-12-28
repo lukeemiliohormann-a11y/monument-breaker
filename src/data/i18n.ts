@@ -47,6 +47,8 @@ const TEXT = {
   limitTransport: ['Transport', 'transport'],
   settings: ['Einstellungen', 'Settings'], back: ['Zurück', 'Back'], lang: ['Sprache', 'Language'],
   shake: ['Kameraruck', 'Camera shake'], slowmo: ['Zeitlupe', 'Slow motion'], flashes: ['Blitze', 'Flashes'], volume: ['Lautstärke', 'Volume'], sensitivity: ['Mausempfindlichkeit', 'Mouse sensitivity'],
+  restart: ['Neu anfangen', 'Start over'], restartSure: ['Ja, alles löschen', 'Yes, erase everything'],
+  restartAsk: ['Dein Fortschritt geht verloren. Mit „Spielstand speichern“ kannst du ihn vorher sichern.', 'Your progress will be lost. Use “Export save” first to keep it.'],
   exportSave: ['Spielstand speichern', 'Export save'], importSave: ['Spielstand laden', 'Import save'], exportDone: ['Datei gespeichert.', 'File saved.'],
   importDone: ['Spielstand geladen.', 'Save loaded.'], importFailed: ['Diese Datei ist kein gültiger Spielstand.', 'This file is not a valid save.'],
   director: ['Parkdirektor', 'Park Director'], bonus: ['Prämie', 'Bonus'], bodies: ['Körper', 'Bodies'], piles: ['Haufen', 'Heaps'], triangles: ['Dreiecke', 'Triangles'], physics: ['Statik und Physik', 'Statics and physics'],

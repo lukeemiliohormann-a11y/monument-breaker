@@ -37,6 +37,7 @@ Browserspiel in Ich-Sicht: Bauwerke mit dem Teelöffel abtragen und gezielt eins
 
 - Letzter Arbeitsschritt jeder Etappe, wenn die Tests grün sind und committet ist: `bash scripts/veroeffentlichen.sh`, danach den Lauf auf GitHub und die Spielseite prüfen. So hat es der Nutzer am 26.12.2026 gewünscht.
 - Nie `spoon` oder `main` direkt hochladen: Die lokalen Commits tragen eine private E-Mail-Adresse. Das Skript schreibt je Version einen Commit mit anonymer Adresse auf den Zweig `oeffentlich`, ohne `artifacts/` und `_legacy/`.
+- „Neu anfangen“ in den Einstellungen löscht den Spielstand erst beim zweiten Klick (`SettingsPanel.ask`). Neue Versionen laufen mit alten Ständen weiter.
 - `src/ui/Splash.ts` steht vor dem Spiel, bis alles geladen ist. Am Handy bleibt er stehen und lädt nichts weiter. Ohne deutschen Browser startet das Spiel auf Englisch.
 - Jede Balance-Zahl steht in `src/data/balance.json`.
 - `sim/` kennt weder Uhr noch `Math.random`. Zeit und Seed kommen von außen, gleicher Seed ergibt den gleichen Ablauf.
